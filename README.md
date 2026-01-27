@@ -40,8 +40,10 @@ $ yarn run test:cov
 
 PORT= used to start the project
 export POSTGRES_USR="" username (part of the connection URL)
-export POSTGRES_PWD="" password (part of the connection URL)
+export POSTGRES_PASSWORD="" password (part of the connection URL)
 export POSTGRES_DB="" database name (part of the connection URL)
+export POSTGRES_PORT="" port it`s where db is running (part of the connection URL)
+export POSTGRES_HOST="" port it`s where db is running
 export POSTGRES_URL="" connection URL
 
 ## Deployment
