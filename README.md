@@ -36,6 +36,14 @@ $ yarn run test:e2e
 $ yarn run test:cov
 ```
 
+## .env file
+
+PORT= used to start the project
+export POSTGRES_USR="" username (part of the connection URL)
+export POSTGRES_PWD="" password (part of the connection URL)
+export POSTGRES_DB="" database name (part of the connection URL)
+export POSTGRES_URL="" connection URL
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
