@@ -1,14 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { HttpCode, HttpStatus, Injectable } from '@nestjs/common';
+import { Result } from './service/interface/result';
 
 @Injectable()
 export class AppService {
-  getFirstResult() {
-    const result = {
-      status_code: 200,
+  async getFirstResult(): Promise<Result> {
+    return {
+      status_code: HttpStatus.OK,
       detail: 'ok',
       result: 'working',
     };
-
-    return result;
   }
 }
