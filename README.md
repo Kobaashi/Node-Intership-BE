@@ -36,6 +36,31 @@ $ yarn run test:e2e
 $ yarn run test:cov
 ```
 
+## Run Dockerfile
+
+```bash
+# Build image && start container
+docker-compose up
+
+# Build image && start container in background
+docker-compose up -d
+
+# Rebuild && start
+docker-compose up --build
+
+# Stop container without removing
+docker-compose stop
+
+# Stop && remove container
+docker-compose down
+
+# Stop && remove container, network, volumes
+docker-compose down -v
+
+# Stop && remove container, network, images
+docker-compose down --rmi all
+```
+
 ## .env file
 
 PORT= used to start the project
