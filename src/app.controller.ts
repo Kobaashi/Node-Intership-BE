@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { AppService } from './app.service';
-import { Result } from './service/interface/result';
+import { Result } from './service/interface/result.interface';
 
 @Controller()
 export class AppController {
