@@ -12,7 +12,8 @@ services:
     env_file:
       - .env
     command: ['yarn', 'start:dev']
-    postgres:
+
+  postgres:
     image: postgres:latest
     environment:
       POSTGRES_USER: ${POSTGRES_USR}
@@ -20,3 +21,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - '${POSTGRES_PORT}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
