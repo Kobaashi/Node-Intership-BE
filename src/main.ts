@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import 'reflect-metadata';
+import { METHODS } from 'node:http';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -14,8 +15,10 @@ async function bootstrap() {
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, documentFactory);
-  app.enableCors();
-
+  app.enableCors({
+    origin: process.env.FRONTEND,
+    methods: ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'],
+  });
   await app.listen(process.env.PORT ?? 3000);
 }
 

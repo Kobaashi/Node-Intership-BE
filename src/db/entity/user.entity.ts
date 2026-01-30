@@ -1,0 +1,21 @@
+import { Column, DeleteDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { UserSession } from './userSession.entity';
+import { Base } from './base.entity';
+
+@Entity('user')
+export class User extends Base {
+  @Column()
+  firstName: string;
+
+  @Column()
+  secondName: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column()
+  passwordHash: string;
+
+  @OneToMany(() => UserSession, (session) => session.user)
+  sessions: UserSession[];
+}

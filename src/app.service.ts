@@ -1,5 +1,5 @@
 import { HttpCode, HttpStatus, Injectable } from '@nestjs/common';
-import { Result } from './service/interface/result.interface';
+import { Result } from './shared/interface/result.interface';
 
 @Injectable()
 export class AppService {
