@@ -1,11 +1,9 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { User } from './user.entity';
+import { Base } from './base.entity';
 
 @Entity('user-sessions')
-export class UserSession {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class UserSession extends Base {
   @ManyToOne(() => User, (user) => user.sessions, { onDelete: 'CASCADE' })
   user: User;
 
@@ -14,9 +12,6 @@ export class UserSession {
 
   @Column({ default: false })
   revoked: boolean;
-
-  @CreateDateColumn()
-  createdAt: Date;
 
   @Column({ type: 'timestamptz' })
   expiresAt: Date;

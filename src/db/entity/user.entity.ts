@@ -1,11 +1,9 @@
 import { Column, DeleteDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { UserSession } from './userSession.entity';
+import { Base } from './base.entity';
 
 @Entity('user')
-export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class User extends Base {
   @Column()
   firstName: string;
 
@@ -20,7 +18,4 @@ export class User {
 
   @OneToMany(() => UserSession, (session) => session.user)
   sessions: UserSession[];
-
-  @DeleteDateColumn()
-  deletedAt: Date;
 }

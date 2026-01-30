@@ -84,6 +84,7 @@ export POSTGRES_DB="" database name (part of the connection URL)
 export POSTGRES_PORT="" port it`s where db is running (part of the connection URL)
 export POSTGRES_HOST="" port it`s where db is running
 export POSTGRES_URL="" connection URL
+FRONTEND= its url when running front-end
 
 ## Deployment
 
