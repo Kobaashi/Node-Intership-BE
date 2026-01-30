@@ -15,7 +15,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         password: config.get<string>('POSTGRES_PASSWORD'),
         database: config.get<string>('POSTGRES_DB'),
         autoLoadEntities: true,
-        synchronize: false,
+        synchronize: true,
         migrationsRun: true,
         logging: false,
         migrations: ['dist/migrations/*.js'],

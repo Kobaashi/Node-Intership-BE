@@ -9,12 +9,12 @@ export class Base {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'createdAt' })
   createdAt: Date;
 
-  @UpdateDateColumn()
-  updateAt: Date;
+  @UpdateDateColumn({ name: 'updatedAt', nullable: true })
+  updateAt: Date | null;
 
-  @DeleteDateColumn()
-  deletedAt: Date;
+  @DeleteDateColumn({ name: 'deletedAt', nullable: true })
+  deletedAt: Date | null;
 }
