@@ -1,20 +1,31 @@
-import { Body, Controller, Get, HttpStatus, NotFoundException, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { UserService } from './user.service';
-import { RequestCreateDto } from 'src/shared/dto/user/create/request.dto';
-import { ResponseCreateDto } from 'src/shared/dto/user/create/response.dto';
 import { User } from 'src/db/entity/user.entity';
-import { ResponseGetDto } from 'src/shared/dto/user/get/response.dto';
-import { ResponseGetOneDto } from 'src/shared/dto/user/getOne/response.dto';
+import { GeneralResponse } from 'src/shared/dto/common/general_response.dto';
+import { UserResponse } from 'src/shared/dto/user/user_response.dto';
+import { UserDto } from 'src/shared/dto/user/user.dto';
 
 @Controller('user')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
-  async getAllUsers(): Promise<ResponseGetDto> {
+  async getAllUsers(): Promise<GeneralResponse<{ user: UserResponse[] }>> {
     const users = await this.userService.getAllUsers();
 
-    const response: ResponseGetDto = {
+    return {
       status_code: HttpStatus.OK,
       detail: {
         user: users.map((user: User) => ({
@@ -22,25 +33,37 @@ export class UserController {
           firstName: user.firstName,
           secondName: user.secondName,
           email: user.email,
+          password: '********',
           createdAt: user.createdAt || new Date(),
           updateAt: user.updateAt || null,
           deletedAt: user.deletedAt || null,
         })),
       },
       result: 'working',
+      message: 'Successfully fetched all users',
     };
-    return response;
+  }
+
+  @Get('/pagination')
+  async getAllPaginationUsers(
+    @Query('page', ParseIntPipe) page = 1,
+    @Query('limit', ParseIntPipe) limit = 5,
+  ) {
+    return {
+      users: await this.userService.getAllPaginationUsers(page, limit),
+      message: 'Successfully fetched paginated users',
+    };
   }
 
   @Get('/:id')
-  async getUserById(@Param('id') id: string): Promise<ResponseGetOneDto> {
+  async getUserById(@Param('id') id: string): Promise<GeneralResponse<{ user: UserResponse }>> {
     const user = await this.userService.getUserById(id);
 
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
 
-    const response: ResponseGetOneDto = {
+    return {
       status_code: HttpStatus.OK,
       detail: {
         user: {
@@ -54,15 +77,15 @@ export class UserController {
         },
       },
       result: 'working',
+      message: `Successfully fetched user with id ${id}`,
     };
-    return response;
   }
 
   @Post('/create')
-  async createUser(@Body() userCreateDto: RequestCreateDto): Promise<ResponseCreateDto> {
-    const savedUser = await this.userService.createUser(userCreateDto);
+  async createUser(@Body() userDto: UserDto): Promise<GeneralResponse<{ user: UserResponse }>> {
+    const savedUser = await this.userService.createUser(userDto);
 
-    const response: ResponseCreateDto = {
+    return {
       status_code: HttpStatus.CREATED,
       detail: {
         user: {
@@ -76,8 +99,45 @@ export class UserController {
         },
       },
       result: 'working',
+      message: 'User successfully created',
     };
+  }
 
-    return response;
+  @Put('/update/:id')
+  async editUserById(
+    @Param('id') id: string,
+    @Body() updateData: Partial<UserDto>,
+  ): Promise<GeneralResponse<{ user: UserResponse }>> {
+    const updatedUser = await this.userService.editUserById(id, updateData);
+
+    if (!updatedUser) {
+      throw new NotFoundException(`User with id ${id} not found for update`);
+    }
+
+    return {
+      status_code: HttpStatus.OK,
+      detail: {
+        user: {
+          id: updatedUser.id,
+          firstName: updatedUser.firstName,
+          secondName: updatedUser.secondName,
+          email: updatedUser.email,
+          createdAt: updatedUser.createdAt,
+          updateAt: updatedUser.updateAt,
+          deletedAt: updatedUser.deletedAt || null,
+        },
+      },
+      result: 'working',
+      message: `User with id ${id} successfully updated`,
+    };
+  }
+
+  @Delete('/delete/:id')
+  async deleteUserById(@Param('id') id: string): Promise<{ status_code: number; result: string }> {
+    const isDeleted = await this.userService.deleteUserById(id);
+    return {
+      status_code: isDeleted ? HttpStatus.OK : HttpStatus.NOT_FOUND,
+      result: isDeleted ? 'deleted' : 'not found',
+    };
   }
 }

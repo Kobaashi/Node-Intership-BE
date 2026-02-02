@@ -7,7 +7,7 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Get()
-  async getFirstResult(): Promise<Result> {
+  async getFirstResult(): Promise<string> {
     return await this.appService.getFirstResult();
   }
 }
