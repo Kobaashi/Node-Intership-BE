@@ -1,6 +1,4 @@
 export class GeneralResponse<T> {
-  status_code: number;
-  detail: T;
-  result: string;
+  user: T;
   message?: string;
 }

@@ -11,6 +11,7 @@ import { PaginationResult } from 'src/shared/interface/pagination.interface';
 @Injectable()
 export class UserService {
   private readonly logger = new Logger('User');
+  private static readonly BCRYPT_SALT_ROUNDS = 10;
 
   constructor(
     @InjectRepository(User)
@@ -43,7 +44,7 @@ export class UserService {
   }
 
   async createUser(UserDto: UserDto): Promise<UserResponse> {
-    const passwordHash = await bcrypt.hash(UserDto.password, 10);
+    const passwordHash = await bcrypt.hash(UserDto.password, UserService.BCRYPT_SALT_ROUNDS);
 
     const existingEmail = await this.userRepository.findOne({
       where: { email: UserDto.email },
