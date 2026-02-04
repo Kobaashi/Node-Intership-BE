@@ -15,12 +15,9 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getFirstResult()).toBe({
-        status_code: 200,
-        detail: 'ok',
-        result: 'working',
-      });
+    it('should return response', async () => {
+      const result = await appController.getFirstResult();
+      expect(result).toEqual('null');
     });
   });
 });

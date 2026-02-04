@@ -3,7 +3,7 @@ import { UserSession } from './userSession.entity';
 import { Base } from './base.entity';
 
 @Entity('user')
-export class User extends Base {
+export abstract class User extends Base {
   @Column()
   firstName: string;
 

@@ -3,11 +3,7 @@ import { Result } from './shared/interface/result.interface';
 
 @Injectable()
 export class AppService {
-  async getFirstResult(): Promise<Result> {
-    return {
-      status_code: HttpStatus.OK,
-      detail: 'ok',
-      result: 'working',
-    };
+  async getFirstResult(): Promise<string> {
+    return 'null';
   }
 }
