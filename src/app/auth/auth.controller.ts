@@ -35,7 +35,7 @@ export class AuthController {
   @UseGuards(Auth0Guard)
   @Get('auth0')
   async auth0Login(@Req() req, @Res({ passthrough: true }) res: express.Response) {
-    const token = req.headers?.authorization?.split(' ')[1] || 'mock-token';
+    const token = req.headers?.authorization?.split(' ')[1];
     const result = await this.authService.auth0Login(token, res);
 
     return {
