@@ -22,12 +22,8 @@ export class Auth0Strategy extends PassportStrategy(Strategy, 'auth0') {
   }
 
   async validate(payload: any) {
-    console.log('AUTH0 PAYLOAD:', payload);
-    const namespace = 'https://internship-api.com/';
     return {
       auth0Id: payload.sub,
-      email: payload[`${namespace}email`],
-      emailVerified: payload.email_verified,
     };
   }
 }
