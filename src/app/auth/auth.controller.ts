@@ -44,9 +44,4 @@ export class AuthController {
       created: result.created,
     };
   }
-
-  @Get('auth0/test')
-  async testLogin(@Res({ passthrough: true }) res: express.Response) {
-    return { message: 'ok' };
-  }
 }
