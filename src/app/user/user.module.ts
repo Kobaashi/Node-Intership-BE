@@ -8,8 +8,9 @@ import { PaginationService } from 'src/shared/service/pagination/pagination.serv
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, UserSession])],
+  imports: [TypeOrmModule.forFeature([User])],
   providers: [UserService, PaginationService, ResponsesService],
   controllers: [UserController],
+  exports: [UserService],
 })
 export class UserModule {}

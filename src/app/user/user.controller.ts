@@ -10,6 +10,8 @@ import {
   Post,
   Put,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from 'src/db/entity/user.entity';
@@ -18,6 +20,7 @@ import { UserResponse } from 'src/shared/dto/user/user_response.dto';
 import { UserDto } from 'src/shared/dto/user/user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import * as express from 'express';
 
 @ApiTags('User')
 @Controller('user')
@@ -59,6 +62,20 @@ export class UserController {
     return {
       users: users,
       message: 'Fetched all users successfully with pagination',
+    };
+  }
+
+  @Get('me')
+  async getUserByJwt(@Req() req: express.Request) {
+    const user = await this.userService.getUserByJwt(req);
+
+    if (!user) {
+      throw new NotFoundException(`AccessToken dont provided or invalid`);
+    }
+
+    return {
+      user,
+      message: 'Successfully fetch user by jwt',
     };
   }
 

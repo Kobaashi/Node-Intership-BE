@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import 'reflect-metadata';
 import { ResponseInterceptor } from './shared/interceptor/response.interceptor';
 import { AllExepctionFilter } from './shared/filters/all_exepction.filter';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -18,6 +19,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, documentFactory);
   app.useGlobalInterceptors(new ResponseInterceptor());
   app.useGlobalFilters(new AllExepctionFilter());
+  app.use(cookieParser());
   app.enableCors({
     origin: process.env.FRONTEND,
     methods: ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'],

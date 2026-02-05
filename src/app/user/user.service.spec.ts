@@ -4,6 +4,7 @@ import { UserController } from './user.controller';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from 'src/db/entity/user.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
+import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 
 const mockRepo = {
   find: jest.fn(),
@@ -155,6 +156,61 @@ describe('getUserById', () => {
   });
 });
 
+describe('getUserByEmail', () => {
+  let service: UserService;
+
+  const mockUserService = {
+    getUserByEmail: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    const module = await Test.createTestingModule({
+      providers: [
+        { provide: UserService, useValue: mockUserService },
+        { provide: PaginationService, useValue: mockPaginationService },
+      ],
+    }).compile();
+
+    service = module.get<UserService>(UserService);
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  it('should return one users by email', async () => {
+    const mockUsers = [
+      {
+        id: '1',
+        firstName: 'John',
+        secondName: 'Doe',
+        email: 'john.doe@example.com',
+        password: '********',
+        createdAt: new Date(),
+        updateAt: new Date() || null,
+        deletedAt: null,
+      },
+    ];
+    mockUserService.getUserByEmail.mockResolvedValue({
+      status_code: 200,
+      detail: { user: mockUsers },
+      result: 'working',
+      message: 'Successfully fetched all users',
+    });
+
+    const response = await service.getUserByEmail(mockUsers[0].email);
+
+    expect(response).toEqual({
+      status_code: 200,
+      detail: { user: mockUsers },
+      result: 'working',
+      message: 'Successfully fetched all users',
+    });
+
+    expect(mockUserService.getUserByEmail).toHaveBeenCalled();
+  });
+});
+
 describe('createUser', () => {
   let service: UserService;
 
@@ -205,6 +261,66 @@ describe('createUser', () => {
     });
 
     expect(mockUserService.createUser).toHaveBeenCalled();
+  });
+});
+
+describe('createUserAuth0', () => {
+  let service: UserService;
+
+  const mockUserService = {
+    createUserFromAuth0: jest.fn(),
+  };
+
+  const mockUserRepository = {
+    create: jest.fn(),
+    save: jest.fn(),
+  };
+
+  beforeEach(async () => {
+    const module = await Test.createTestingModule({
+      providers: [
+        UserService,
+        { provide: PaginationService, useValue: mockPaginationService },
+        { provide: getRepositoryToken(User), useValue: mockUserRepository },
+      ],
+    }).compile();
+
+    service = module.get<UserService>(UserService);
+
+    mockUserRepository.create.mockReset();
+    mockUserRepository.save.mockReset();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  it('should create one users from Auth0', async () => {
+    const profile: Auth0Profile = {
+      email: 'john.doe@example.com',
+      given_name: 'John',
+      family_name: 'Doe',
+      sub: 'auth0|123',
+    } as any;
+
+    const createdUser = {
+      id: '1',
+      firstName: 'John',
+      secondName: 'Doe',
+      email: 'john.doe@example.com',
+      passwordHash: 'hashed-password',
+    };
+
+    mockUserRepository.create.mockReturnValue(createdUser);
+    mockUserRepository.save.mockResolvedValue(createdUser);
+
+    const response = await service.createUserFromAuth0(profile);
+
+    expect(response).toEqual(createdUser);
+    expect(mockUserRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'john.doe@example.com' }),
+    );
+    expect(mockUserRepository.save).toHaveBeenCalledWith(createdUser);
   });
 });
 
