@@ -63,30 +63,6 @@ export class UserService {
     }
   }
 
-  async getUserByJwt(@Req() req: express.Request) {
-    const accessToken = req.cookies.accessToken;
-
-    if (!accessToken) {
-      this.logger.error('AccessToken dont provided');
-      throw new UnauthorizedException('No token provided');
-    }
-
-    try {
-      const payload = jwt.verify(accessToken, process.env.TOKEN_SECRET!) as any;
-
-      const user = await this.getUserByEmail(payload['email']);
-
-      return {
-        id: payload['id'],
-        email: payload['email'],
-        currentUser: user,
-      };
-    } catch (error) {
-      this.logger.error('AccessToken expired or invalid');
-      throw new UnauthorizedException('Invalid or expired token');
-    }
-  }
-
   async createUser(UserDto: UserDto): Promise<UserResponse> {
     const passwordHash = await bcrypt.hash(UserDto.password, UserService.BCRYPT_SALT_ROUNDS);
 

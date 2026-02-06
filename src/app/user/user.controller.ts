@@ -65,20 +65,6 @@ export class UserController {
     };
   }
 
-  @Get('me')
-  async getUserByJwt(@Req() req: express.Request) {
-    const user = await this.userService.getUserByJwt(req);
-
-    if (!user) {
-      throw new NotFoundException(`AccessToken dont provided or invalid`);
-    }
-
-    return {
-      user,
-      message: 'Successfully fetch user by jwt',
-    };
-  }
-
   @Get('/:id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String })

@@ -1,5 +1,4 @@
 export class LoginResponse {
-  accessToken: string | null;
-  refreshToken?: string | null;
+  email: string;
   message: string;
 }

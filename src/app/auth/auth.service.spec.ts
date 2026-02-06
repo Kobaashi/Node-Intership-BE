@@ -6,7 +6,8 @@ import { UserService } from '../user/user.service';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { AuthController } from './auth.controller';
-import { Auth0Guard } from 'src/shared/service/guard/auth/jwt-auth.guard';
+import { verify } from 'node:crypto';
+// import { Auth0Guard } from 'src/shared/service/guard/auth/jwt-auth.guard';
 
 const mockRepo = {
   find: jest.fn(),
@@ -23,6 +24,7 @@ jest.mock('bcrypt', () => ({
 
 jest.mock('jsonwebtoken', () => ({
   sign: jest.fn(),
+  verify: jest.fn(),
 }));
 
 describe('AuthService', () => {
@@ -56,6 +58,7 @@ describe('login', () => {
 
   const mockUserService = {
     getUserByEmail: jest.fn(),
+    createUserFromAuth0: jest.fn(),
   };
 
   const mockRes = {
@@ -78,30 +81,46 @@ describe('login', () => {
     expect(service).toBeDefined();
   });
 
-  it('should login user by email and password', async () => {
+  it('should create a new user if not found in DB and Auth0 user exists', async () => {
     const mockLoginDto = {
-      email: 'john.doe@example.com',
-      password: 'password10',
+      email: 'jane.doe@example.com',
+      password: 'password123',
     };
 
-    const mockUser = {
-      id: '1',
-      firstName: 'John',
+    const mockAuth0User = {
+      sub: 'auth0|123',
+      email: 'jane.doe@example.com',
+      given_name: 'Jane',
+      family_name: 'Doe',
+    };
+
+    const mockCreatedUser = {
+      id: '2',
+      firstName: 'Jane',
       secondName: 'Doe',
-      email: 'john.doe@example.com',
+      email: 'jane.doe@example.com',
       passwordHash: 'hashed-password',
       createdAt: new Date(),
-      updateAt: new Date() || null,
+      updateAt: new Date(),
       deletedAt: null,
     };
 
-    mockUserService.getUserByEmail.mockResolvedValue(mockUser);
+    mockUserService.getUserByEmail.mockResolvedValue(null);
+    mockUserService.createUserFromAuth0.mockResolvedValue(mockCreatedUser);
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-    (jwt.sign as jest.Mock).mockResolvedValue(true);
+    (jwt.sign as jest.Mock).mockReturnValue('access-token');
+    jest.spyOn(jwt, 'verify').mockImplementation(() => ({ email: mockAuth0User.email }));
 
-    const response = await service.login(mockLoginDto, mockRes as any);
+    const response = await service.login(mockLoginDto, mockRes as any, mockAuth0User as any);
+
+    expect(mockUserService.createUserFromAuth0).toHaveBeenCalledWith(mockAuth0User);
     expect(response.message).toBe('Login successful');
-    expect(mockRes.cookie).toHaveBeenCalled();
+    expect(mockRes.cookie).toHaveBeenCalledWith('accessToken', 'access-token', expect.any(Object));
+    expect(mockRes.cookie).toHaveBeenCalledWith(
+      'refreshToken',
+      expect.any(String),
+      expect.any(Object),
+    );
   });
 });
 
@@ -160,7 +179,15 @@ describe('refresh', () => {
 
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (bcrypt.hash as jest.Mock).mockResolvedValue('new-hash');
+
     (jwt.sign as jest.Mock).mockReturnValue('access-token');
+    jest.spyOn(jwt, 'verify').mockImplementation(() => ({ email: mockUser.email }));
+
+    jest.spyOn(jwt, 'verify').mockImplementation(() => ({
+      user: { id: mockUser.id, email: mockUser.email },
+    }));
+
+    mockUserService.getUserByEmail.mockResolvedValue(mockUser);
 
     mockSession.refreshTokenHash = await bcrypt.hash(mockRefreshToken, BCRYPT_SALT_ROUNDS);
     mockRepo.find.mockResolvedValue([mockSession]);

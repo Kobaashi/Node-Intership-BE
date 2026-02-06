@@ -9,7 +9,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { UserSession } from 'src/db/entity/userSession.entity';
 import { Repository } from 'typeorm';
 import * as express from 'express';
-import { Auth0Profile } from 'src/shared/interface/auth0.interface';
+import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
+import { UserDecorator } from 'src/shared/service/decorator/user.decorator';
+import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
 
 @Injectable()
 export class AuthService {
@@ -22,37 +24,47 @@ export class AuthService {
     private readonly userService: UserService,
   ) {}
 
-  async login(loginDto: LoginDto, @Res() res: express.Response): Promise<LoginResponse> {
+  async login(
+    loginDto: LoginDto,
+    @Res() res: express.Response,
+    user: Auth0Profile | undefined,
+  ): Promise<LoginResponse> {
     const { email, password } = loginDto;
-    const user = await this.userService.getUserByEmail(email);
+    let dbUser = await this.userService.getUserByEmail(email);
 
-    if (!user) {
-      return {
-        accessToken: null,
-        refreshToken: null,
-        message: 'Invalid email',
-      };
+    if (!dbUser) {
+      this.logger.log('user not found than user will be created');
+      if (!user) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+
+      dbUser = await this.userService.createUserFromAuth0(user);
     }
 
-    const isPasswordvalid = await bcrypt.compare(password, user.passwordHash);
+    if (!dbUser) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isPasswordvalid = await bcrypt.compare(password, dbUser.passwordHash);
 
     if (!isPasswordvalid) {
-      return {
-        accessToken: null,
-        refreshToken: null,
-        message: 'Invalid password',
-      };
+      this.logger.error('Invalid credential');
+      throw new UnauthorizedException('Invalid credential');
     }
 
-    const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
-      expiresIn: '1h',
-    });
+    const accessToken = jwt.sign(
+      { id: dbUser.id, email: dbUser.email },
+      process.env.TOKEN_SECRET!,
+      {
+        expiresIn: '1h',
+      },
+    );
 
     const refreshToken = crypto.randomBytes(64).toString('hex');
     const hashedRefreshToken = await bcrypt.hash(refreshToken, AuthService.BCRYPT_SALT_ROUNDS);
 
     await this.userSessionRepository.save({
-      user: user,
+      user: dbUser,
       refreshTokenHash: hashedRefreshToken,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
@@ -72,8 +84,7 @@ export class AuthService {
     });
 
     return {
-      accessToken: null,
-      refreshToken: null,
+      email: dbUser.email,
       message: 'Login successful',
     };
   }
@@ -85,32 +96,24 @@ export class AuthService {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    const sessions = await this.userSessionRepository.find({
-      where: { revoked: false },
-      relations: ['user'],
-    });
+    const payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!) as any;
 
-    let validSession: UserSession | null = null;
+    const user = await this.userService.getUserByEmail(payload['email']);
 
-    for (const sess of sessions) {
-      const match = await bcrypt.compare(refreshToken, sess.refreshTokenHash);
-
-      if (match) {
-        validSession = sess;
-        break;
-      }
+    if (!user) {
+      throw new UnauthorizedException('User was not found');
     }
 
-    if (!validSession) {
+    if (!payload) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (validSession.expiresAt < new Date()) {
+    if (payload.expiresAt < new Date()) {
       throw new UnauthorizedException('Refresh token expired');
     }
 
     const accessToken = jwt.sign(
-      { id: validSession.user.id, email: validSession.user.email },
+      { id: payload.user.id, email: payload.user.email },
       process.env.TOKEN_SECRET!,
       { expiresIn: '1h' },
     );
@@ -121,10 +124,10 @@ export class AuthService {
       AuthService.BCRYPT_SALT_ROUNDS,
     );
 
-    validSession.refreshTokenHash = hashedNewRefreshToken;
-    validSession.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    payload.refreshTokenHash = hashedNewRefreshToken;
+    payload.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-    await this.userSessionRepository.save(validSession);
+    await this.userSessionRepository.save(payload);
 
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
@@ -141,47 +144,29 @@ export class AuthService {
     };
   }
 
-  async auth0Login(auth0Token: string, @Res() res: express.Response) {
+  async getUserByJwt(accessToken: string) {
+    if (!accessToken) {
+      this.logger.error('AccessToken dont provided');
+      throw new UnauthorizedException('No token provided');
+    }
+
     try {
-      const response = await fetch('https://dev-3878cji44ttobimk.uk.auth0.com/userinfo', {
-        headers: { Authorization: `Bearer ${auth0Token}` },
-      });
+      const payload = jwt.verify(accessToken, process.env.TOKEN_SECRET!) as any;
 
-      const profile: Auth0Profile = await response.json();
-
-      const email = profile.email;
-      if (!email) throw new Error('Email not found in Auth0 payload');
-
-      let user = await this.userService.getUserByEmail(email);
-      let created = false;
+      const user = await this.userService.getUserByEmail(payload.email);
 
       if (!user) {
-        this.logger.log('User not found, creating new user...');
-        user = await this.userService.createUserFromAuth0(profile);
-        created = true;
+        throw new UnauthorizedException(`User with which email: ${payload.email}was not found`);
       }
 
-      if (!process.env.TOKEN_SECRET) throw new Error('TOKEN_SECRET is undefined');
-
-      const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET, {
-        expiresIn: '1h',
-      });
-
-      res.cookie('accessToken', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 60 * 60 * 1000,
-        sameSite: 'lax',
-      });
-
       return {
-        message: 'Auth0 login success',
-        user,
-        created,
+        id: payload.id,
+        email: payload.email,
+        currentUser: user,
       };
-    } catch (err) {
-      console.error('AUTH0 LOGIN ERROR:', err);
-      throw err;
+    } catch (error) {
+      this.logger.error('AccessToken expired or invalid');
+      throw new UnauthorizedException('Invalid or expired token');
     }
   }
 }
