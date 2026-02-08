@@ -31,22 +31,6 @@ export class UserController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all users' })
-  @ApiResponse({
-    status: 200,
-    description: 'Successfully fetched all users.',
-    type: [UserResponse],
-  })
-  async getAllUsers(): Promise<{ users: UserResponse[]; message: string }> {
-    const users = await this.userService.getAllUsers();
-
-    return {
-      users,
-      message: 'Fetched all users successfully',
-    };
-  }
-
-  @Get('/pagination')
   @ApiOperation({ summary: 'Get all users with pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -57,7 +41,7 @@ export class UserController {
     users: { data: UserResponse[]; total: number; page: number; limit: number };
     message: string;
   }> {
-    const users = await this.userService.getAllPaginationUsers(page, limit);
+    const users = await this.userService.getUsers(page, limit);
 
     return {
       users: users,

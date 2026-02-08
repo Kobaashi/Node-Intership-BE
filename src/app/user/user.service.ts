@@ -29,18 +29,15 @@ export class UserService {
     private readonly paginationService: PaginationService,
   ) {}
 
-  async getAllUsers(): Promise<User[]> {
+  async getUsers(page = 1, limit = 5): Promise<PaginationResult<User>> {
+    this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
+
     try {
-      this.logger.log('Fetching all users from database');
-      return this.userRepository.find();
+      return this.paginationService.paginate(this.userRepository, page, limit);
     } catch (error) {
-      this.logger.error(`Error fetching all users: ${error.message}`);
+      this.logger.error(`Error fetching users: ${error.message}`);
       throw new BadRequestException('Cannot fetch users');
     }
-  }
-
-  async getAllPaginationUsers(page = 1, limit = 5): Promise<PaginationResult<User>> {
-    return this.paginationService.paginate(this.userRepository, page, limit);
   }
 
   async getUserById(id: string): Promise<User | null> {

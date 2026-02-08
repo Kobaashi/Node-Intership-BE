@@ -25,39 +25,51 @@ export class AuthService {
   ) {}
 
   async login(
-    loginDto: LoginDto,
-    @Res() res: express.Response,
-    user: Auth0Profile | undefined,
+    loginDto?: LoginDto,
+    @Res() res?: express.Response,
+    user?: Auth0Profile,
   ): Promise<LoginResponse> {
-    const { email, password } = loginDto;
-    let dbUser = await this.userService.getUserByEmail(email);
+    this.logger.log('Login DTO:', loginDto);
+    this.logger.log('Auth0 user:', user);
 
-    if (!dbUser) {
-      this.logger.log('user not found than user will be created');
-      if (!user) {
+    let dbUser;
+
+    // --- 1. Локальний логін ---
+    if (loginDto?.email) {
+      dbUser = await this.userService.getUserByEmail(loginDto.email);
+
+      if (!dbUser) {
         throw new UnauthorizedException('Invalid credentials');
       }
 
-      dbUser = await this.userService.createUserFromAuth0(user);
+      if (!loginDto.password) {
+        throw new UnauthorizedException('Password is required');
+      }
+
+      const isPasswordValid = await bcrypt.compare(loginDto.password, dbUser.passwordHash);
+      if (!isPasswordValid) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
     }
 
+    // --- 2. Auth0 логін ---
+    if (!dbUser && user?.email) {
+      dbUser = await this.userService.getUserByEmail(user.email);
+      if (!dbUser) {
+        dbUser = await this.userService.createUserFromAuth0(user);
+      }
+    }
+
+    // --- 3. Якщо користувача досі немає ---
     if (!dbUser) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const isPasswordvalid = await bcrypt.compare(password, dbUser.passwordHash);
-
-    if (!isPasswordvalid) {
-      this.logger.error('Invalid credential');
-      throw new UnauthorizedException('Invalid credential');
-    }
-
+    // --- 4. Створення токенів ---
     const accessToken = jwt.sign(
       { id: dbUser.id, email: dbUser.email },
       process.env.TOKEN_SECRET!,
-      {
-        expiresIn: '1h',
-      },
+      { expiresIn: '1h' },
     );
 
     const refreshToken = crypto.randomBytes(64).toString('hex');
@@ -69,19 +81,21 @@ export class AuthService {
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
-    res.cookie('accessToken', accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 60 * 60 * 1000,
-      sameSite: 'lax',
-    });
+    if (res) {
+      res.cookie('accessToken', accessToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 60 * 60 * 1000,
+        sameSite: 'lax',
+      });
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      sameSite: 'lax',
-    });
+      res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        sameSite: 'lax',
+      });
+    }
 
     return {
       email: dbUser.email,

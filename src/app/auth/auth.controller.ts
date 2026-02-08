@@ -14,7 +14,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @UseGuards(JwtAuthGuard)
-  @Put('login')
+  @Post('login')
   @ApiOperation({ summary: 'Login user by email and password or via Auth0' })
   @ApiResponse({
     status: 200,
@@ -26,6 +26,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: express.Response,
     @Auth0User() user?: Auth0Profile,
   ): Promise<LoginResponse> {
+    console.log('Controller login called:', { loginDto, user });
     return this.authService.login(loginDto, res, user);
   }
 
