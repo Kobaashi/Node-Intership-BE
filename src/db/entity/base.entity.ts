@@ -1,4 +1,5 @@
 import {
+  Column,
   CreateDateColumn,
   DeleteDateColumn,
   PrimaryGeneratedColumn,
@@ -8,6 +9,9 @@ import {
 export class Base {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  @Column({ type: 'varchar', nullable: true, unique: true })
+  auth0Id?: string;
 
   @CreateDateColumn({ name: 'createdAt' })
   createdAt: Date;

@@ -11,18 +11,14 @@ import {
   Put,
   Query,
   Req,
-  Res,
   UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
-import { User } from 'src/db/entity/user.entity';
-import { GeneralResponse } from 'src/shared/dto/common/general_response.dto';
 import { UserResponse } from 'src/shared/dto/user/user_response.dto';
 import { UserDto } from 'src/shared/dto/user/user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import * as express from 'express';
-import { JwtGuard } from 'src/shared/service/guard/auth/jwt.guard';
+import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
@@ -54,13 +50,12 @@ export class UserController {
     };
   }
 
-  @UseGuards(JwtGuard)
   @Get('/:id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({ status: 200, description: 'Successfully fetched user by ID.', type: UserResponse })
   async getUserById(@Param('id') id: string): Promise<{ users: UserResponse[]; message: string }> {
-    const user = await this.userService.getUserById(id);
+    const user = await this.userService.getUserByIdOrAuth0Id(id);
 
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
@@ -85,7 +80,7 @@ export class UserController {
     };
   }
 
-  @UseGuards(JwtGuard)
+  @UseGuards(Jwt_Auth0Guard)
   @Put('/update/me')
   @ApiOperation({ summary: 'Update user by ID' })
   @ApiBody({ type: UpdateUserDto })
@@ -103,7 +98,7 @@ export class UserController {
     };
   }
 
-  @UseGuards(JwtGuard)
+  @UseGuards(Jwt_Auth0Guard)
   @Delete('/delete/me')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String })

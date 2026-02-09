@@ -13,7 +13,7 @@ import { PassportModule } from '@nestjs/passport';
   imports: [
     TypeOrmModule.forFeature([UserSession]),
     UserModule,
-    PassportModule.register({ defaultStrategy: [''] }),
+    PassportModule.register({ defaultStrategy: ['auth0', 'jwt'] }),
   ],
   providers: [AuthService, Auth0Strategy, JwtStrategy],
   controllers: [AuthController],

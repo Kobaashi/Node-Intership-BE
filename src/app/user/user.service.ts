@@ -19,6 +19,7 @@ import * as jwt from 'jsonwebtoken';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { randomBytes } from 'crypto';
 import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
+import { isUUID } from 'class-validator';
 
 @Injectable()
 export class UserService {
@@ -42,15 +43,26 @@ export class UserService {
     }
   }
 
-  async getUserById(id: string): Promise<User | null> {
+  async getUserByIdOrAuth0Id(identifier: string): Promise<User | null> {
     try {
-      this.logger.log(`Fetching user with id: ${id}`);
-      return this.userRepository.findOne({
-        where: { id },
-        select: ['id', 'firstName', 'secondName', 'email'],
-      });
+      this.logger.log(`Fetching user with id: ${identifier}`);
+      let user: User | null = null;
+
+      if (isUUID(identifier)) {
+        user = await this.userRepository.findOne({
+          where: { id: identifier },
+          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+        });
+      } else {
+        user = await this.userRepository.findOne({
+          where: { auth0Id: identifier },
+          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+        });
+      }
+
+      return user;
     } catch (error) {
-      this.logger.error(`Error fetching user by id ${id}: ${error.message}`);
+      this.logger.error(`Error fetching user by id ${identifier}: ${error.message}`);
       throw new BadRequestException('Cannot fetch user by id');
     }
   }
@@ -105,6 +117,7 @@ export class UserService {
     const passwordHash = await bcrypt.hash(randomPassword, UserService.BCRYPT_SALT_ROUNDS);
 
     const user = this.userRepository.create({
+      auth0Id: profile.sub,
       firstName: profile.given_name || 'Test',
       secondName: profile.family_name || 'Test',
       email: profile.email,
@@ -116,7 +129,7 @@ export class UserService {
 
   async updateMe(id: string, updateData: UpdateUserDto): Promise<User> {
     try {
-      const user = await this.getUserById(id);
+      const user = await this.getUserByIdOrAuth0Id(id);
       if (!user) {
         this.logger.warn(`User with id ${id} not found for update`);
         throw new NotFoundException(`User with id ${id} not found for update`);

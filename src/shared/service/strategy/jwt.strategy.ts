@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { parse } from 'cookie';
+import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { UserService } from 'src/app/user/user.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor() {
+  constructor(private readonly userService: UserService) {
     const secret = process.env.TOKEN_SECRET;
     if (!secret) throw new Error('TOKEN_SECRET is not set');
 
@@ -22,7 +24,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     });
   }
 
-  async validate(payload: any) {
-    return { id: payload.id, email: payload.email };
+  async validate(payload: UserFromJwt) {
+    const user = this.userService.getUserByEmail(payload.email);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return user;
   }
 }

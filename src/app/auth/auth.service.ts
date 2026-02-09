@@ -18,10 +18,6 @@ import { UserSession } from 'src/db/entity/userSession.entity';
 import { Repository } from 'typeorm';
 import * as express from 'express';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
-import { UserDecorator } from 'src/shared/service/decorator/user.decorator';
-import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
-import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
-import { first } from 'rxjs';
 import { User } from 'src/db/entity/user.entity';
 
 @Injectable()
@@ -51,7 +47,9 @@ export class AuthService {
 
     if (!user && auth0User?.email) {
       user = await this.userService.getUserByEmail(auth0User.email);
-      if (!user) user = await this.userService.createUserFromAuth0(auth0User);
+      if (!user) {
+        throw new NotFoundException('Such user not found');
+      }
     }
 
     if (!user) throw new UnauthorizedException('Invalid credentials');
@@ -110,27 +108,29 @@ export class AuthService {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    const payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!) as any;
-
-    const user = await this.userService.getUserByEmail(payload['email']);
-
-    if (!user) {
-      throw new UnauthorizedException('User was not found');
-    }
-
-    if (!payload) {
+    let payload: any;
+    try {
+      payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!);
+    } catch (err) {
+      await this.logout(res);
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    const user = await this.userService.getUserByEmail(payload['email']);
+    if (!user) {
+      res.clearCookie('accessToken', { httpOnly: true, path: '/' });
+      res.clearCookie('refreshToken', { httpOnly: true, path: '/' });
+      throw new UnauthorizedException('User was not found');
+    }
+
     if (payload.expiresAt < new Date()) {
+      await this.logout(res);
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    const accessToken = jwt.sign(
-      { id: payload.user.id, email: payload.user.email },
-      process.env.TOKEN_SECRET!,
-      { expiresIn: '1h' },
-    );
+    const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
+      expiresIn: '1h',
+    });
 
     const newRefreshToken = crypto.randomBytes(64).toString('hex');
     const hashedNewRefreshToken = await bcrypt.hash(
@@ -140,39 +140,44 @@ export class AuthService {
 
     payload.refreshTokenHash = hashedNewRefreshToken;
     payload.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
     await this.userSessionRepository.save(payload);
 
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
       maxAge: 60 * 60 * 1000,
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
     });
 
     res.cookie('refreshToken', newRefreshToken, {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
     });
 
-    return {
-      message: 'Token refreshed successfully',
-    };
+    return { message: 'Token refreshed successfully' };
   }
 
-  async getMe(payload: UserFromJwt) {
-    if (!payload.email) {
-      throw new BadRequestException('Email not provided in JWT');
-    }
+  async logout(@Res({ passthrough: true }) res: express.Response) {
+    res.cookie('accessToken', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      expires: new Date(0),
+    });
 
-    const user = await this.userService.getUserByEmail(payload.email);
+    res.cookie('refreshToken', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      expires: new Date(0),
+    });
 
-    if (!user) {
-      throw new NotFoundException(`User with email ${payload.email} not found`);
-    }
-
-    return {
-      firstName: user.firstName,
-      secondName: user.secondName,
-      email: user.email,
-    };
+    return { message: 'Logged out successfully' };
   }
 }
