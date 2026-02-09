@@ -7,11 +7,12 @@ import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
 import { Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { Auth0User } from 'src/shared/service/decorator/auth0.decorator';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtGuard } from 'src/shared/service/guard/auth/jwt.guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
