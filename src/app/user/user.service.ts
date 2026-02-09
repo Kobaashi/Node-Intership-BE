@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  NotFoundException,
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import * as express from 'express';
 import * as jwt from 'jsonwebtoken';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { randomBytes } from 'crypto';
+import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
 
 @Injectable()
 export class UserService {
@@ -43,7 +45,10 @@ export class UserService {
   async getUserById(id: string): Promise<User | null> {
     try {
       this.logger.log(`Fetching user with id: ${id}`);
-      return this.userRepository.findOne({ where: { id } });
+      return this.userRepository.findOne({
+        where: { id },
+        select: ['id', 'firstName', 'secondName', 'email'],
+      });
     } catch (error) {
       this.logger.error(`Error fetching user by id ${id}: ${error.message}`);
       throw new BadRequestException('Cannot fetch user by id');
@@ -109,15 +114,18 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async editUserById(id: string, updateData: Partial<User>): Promise<User | null> {
+  async updateMe(id: string, updateData: UpdateUserDto): Promise<User> {
     try {
       const user = await this.getUserById(id);
       if (!user) {
         this.logger.warn(`User with id ${id} not found for update`);
-        return null;
+        throw new NotFoundException(`User with id ${id} not found for update`);
       }
       user.firstName = updateData.firstName ?? user.firstName;
       user.secondName = updateData.secondName ?? user.secondName;
+      if (updateData.password) {
+        user.passwordHash = await bcrypt.hash(updateData.password, 10);
+      }
       user.updateAt = new Date();
       const updatedUser = await this.userRepository.save(user);
       this.logger.log(`User with id ${id} successfully updated`);
@@ -128,7 +136,7 @@ export class UserService {
     }
   }
 
-  async deleteUserById(id: string): Promise<boolean> {
+  async deleteMe(id: string): Promise<boolean> {
     try {
       const user = await this.getUserById(id);
       if (!user) {

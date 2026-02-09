@@ -12,6 +12,7 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from 'src/db/entity/user.entity';
@@ -21,6 +22,10 @@ import { UserDto } from 'src/shared/dto/user/user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import * as express from 'express';
+import { JwtGuard } from 'src/shared/service/guard/auth/jwt.guard';
+import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
+import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
+import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 
 @ApiTags('User')
 @Controller('user')
@@ -49,6 +54,7 @@ export class UserController {
     };
   }
 
+  @UseGuards(JwtGuard)
   @Get('/:id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String })
@@ -79,21 +85,17 @@ export class UserController {
     };
   }
 
-  @Put('/update/:id')
+  @UseGuards(JwtGuard)
+  @Put('/update/me')
   @ApiOperation({ summary: 'Update user by ID' })
-  @ApiParam({ name: 'id', type: String })
-  @ApiBody({ type: UserDto })
+  @ApiBody({ type: UpdateUserDto })
   @ApiResponse({ status: 200, description: 'User updated', type: UserResponse })
   @ApiResponse({ status: 404, description: 'User not found' })
-  async editUserById(
-    @Param('id') id: string,
-    @Body() updateData: Partial<UserDto>,
+  async updateMe(
+    @Body() updateData: UpdateUserDto,
+    @Req() req,
   ): Promise<{ users: UserResponse[]; message: string }> {
-    const updatedUser = await this.userService.editUserById(id, updateData);
-
-    if (!updatedUser) {
-      throw new NotFoundException(`User with id ${id} not found for update`);
-    }
+    const updatedUser = await this.userService.updateMe(req.user.id, updateData);
 
     return {
       users: [updatedUser],
@@ -101,7 +103,8 @@ export class UserController {
     };
   }
 
-  @Delete('/delete/:id')
+  @UseGuards(JwtGuard)
+  @Delete('/delete/me')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String })
   @ApiResponse({
@@ -111,16 +114,16 @@ export class UserController {
       example: { status_code: 200, result: 'working', message: 'Delete user successfully' },
     },
   })
-  async deleteUserById(
-    @Param('id') id: string,
+  async deleteMe(
+    @CurrentUser() user: UserFromJwt,
   ): Promise<{ status_code: number; result: string; message: string }> {
-    const isDeleted = await this.userService.deleteUserById(id);
+    const isDeleted = await this.userService.deleteMe(user.id);
     return this.responseService.responseForDelete(
       HttpStatus.OK,
       'working',
       'Delete user successfully',
       isDeleted,
-      id,
+      user.id,
     );
   }
 }

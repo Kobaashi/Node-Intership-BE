@@ -1,4 +1,12 @@
-import { Injectable, Logger, Req, Res, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
 import { UserService } from '../user/user.service';
@@ -12,6 +20,9 @@ import * as express from 'express';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { UserDecorator } from 'src/shared/service/decorator/user.decorator';
 import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
+import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { first } from 'rxjs';
+import { User } from 'src/db/entity/user.entity';
 
 @Injectable()
 export class AuthService {
@@ -26,81 +37,70 @@ export class AuthService {
 
   async login(
     loginDto?: LoginDto,
-    @Res() res?: express.Response,
-    user?: Auth0Profile,
+    res?: express.Response,
+    auth0User?: Auth0Profile,
   ): Promise<LoginResponse> {
-    this.logger.log('Login DTO:', loginDto);
-    this.logger.log('Auth0 user:', user);
+    let user: User | null = null;
 
-    let dbUser;
-
-    // --- 1. Локальний логін ---
     if (loginDto?.email) {
-      dbUser = await this.userService.getUserByEmail(loginDto.email);
-
-      if (!dbUser) {
-        throw new UnauthorizedException('Invalid credentials');
-      }
-
-      if (!loginDto.password) {
-        throw new UnauthorizedException('Password is required');
-      }
-
-      const isPasswordValid = await bcrypt.compare(loginDto.password, dbUser.passwordHash);
-      if (!isPasswordValid) {
+      user = await this.userService.getUserByEmail(loginDto.email);
+      if (!user || !(await bcrypt.compare(loginDto.password, user.passwordHash))) {
         throw new UnauthorizedException('Invalid credentials');
       }
     }
 
-    // --- 2. Auth0 логін ---
-    if (!dbUser && user?.email) {
-      dbUser = await this.userService.getUserByEmail(user.email);
-      if (!dbUser) {
-        dbUser = await this.userService.createUserFromAuth0(user);
-      }
+    if (!user && auth0User?.email) {
+      user = await this.userService.getUserByEmail(auth0User.email);
+      if (!user) user = await this.userService.createUserFromAuth0(auth0User);
     }
 
-    // --- 3. Якщо користувача досі немає ---
-    if (!dbUser) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
+    if (!user) throw new UnauthorizedException('Invalid credentials');
 
-    // --- 4. Створення токенів ---
-    const accessToken = jwt.sign(
-      { id: dbUser.id, email: dbUser.email },
-      process.env.TOKEN_SECRET!,
-      { expiresIn: '1h' },
-    );
+    const accessToken = this.generateAccessToken(user);
+    const refreshToken = await this.generateRefreshToken(user);
 
-    const refreshToken = crypto.randomBytes(64).toString('hex');
-    const hashedRefreshToken = await bcrypt.hash(refreshToken, AuthService.BCRYPT_SALT_ROUNDS);
+    if (res) this.setTokensCookies(res, accessToken, refreshToken);
+
+    return {
+      email: user.email,
+      message: 'Login successful',
+    };
+  }
+
+  private generateAccessToken(user: User): string {
+    return jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
+      expiresIn: '1h',
+    });
+  }
+
+  private async generateRefreshToken(user: User): Promise<string> {
+    const token = crypto.randomBytes(64).toString('hex');
+    const hash = await bcrypt.hash(token, AuthService.BCRYPT_SALT_ROUNDS);
 
     await this.userSessionRepository.save({
-      user: dbUser,
-      refreshTokenHash: hashedRefreshToken,
+      user,
+      refreshTokenHash: hash,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     });
 
-    if (res) {
-      res.cookie('accessToken', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 60 * 60 * 1000,
-        sameSite: 'lax',
-      });
+    return token;
+  }
 
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        sameSite: 'lax',
-      });
-    }
+  private setTokensCookies(res: express.Response, accessToken: string, refreshToken: string) {
+    const isProd = process.env.NODE_ENV === 'production';
 
-    return {
-      email: dbUser.email,
-      message: 'Login successful',
-    };
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
   }
 
   async refresh(@Req() req: express.Request, @Res({ passthrough: true }) res: express.Response) {
@@ -158,29 +158,21 @@ export class AuthService {
     };
   }
 
-  async getUserByJwt(accessToken: string) {
-    if (!accessToken) {
-      this.logger.error('AccessToken dont provided');
-      throw new UnauthorizedException('No token provided');
+  async getMe(payload: UserFromJwt) {
+    if (!payload.email) {
+      throw new BadRequestException('Email not provided in JWT');
     }
 
-    try {
-      const payload = jwt.verify(accessToken, process.env.TOKEN_SECRET!) as any;
+    const user = await this.userService.getUserByEmail(payload.email);
 
-      const user = await this.userService.getUserByEmail(payload.email);
-
-      if (!user) {
-        throw new UnauthorizedException(`User with which email: ${payload.email}was not found`);
-      }
-
-      return {
-        id: payload.id,
-        email: payload.email,
-        currentUser: user,
-      };
-    } catch (error) {
-      this.logger.error('AccessToken expired or invalid');
-      throw new UnauthorizedException('Invalid or expired token');
+    if (!user) {
+      throw new NotFoundException(`User with email ${payload.email} not found`);
     }
+
+    return {
+      firstName: user.firstName,
+      secondName: user.secondName,
+      email: user.email,
+    };
   }
 }

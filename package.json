@@ -19,7 +19,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
-    "migration:generate": "yarn typeorm migration:generate -d src/db/config/database.config.ts",
+    "migration:generate": "yarn typeorm migration:generate src/db/migration -d src/db/config/database.config.ts",
     "migration:run": "yarn typeorm migration:run -d src/db/config/database.config.ts"
   },
   "dependencies": {
