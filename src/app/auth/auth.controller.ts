@@ -4,7 +4,7 @@ import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import * as express from 'express';
 import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
 import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
-import { JwtAuthGuard } from 'src/shared/service/guard/auth/jwt-auth.guard';
+import { Auth0Guard } from 'src/shared/service/guard/auth/auth0.guard';
 import { Auth0User } from 'src/shared/service/decorator/auth0.decorator';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -13,7 +13,6 @@ import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @UseGuards(JwtAuthGuard)
   @Post('login')
   @ApiOperation({ summary: 'Login user by email and password or via Auth0' })
   @ApiResponse({
@@ -41,7 +40,6 @@ export class AuthController {
   }
 
   @Get('me')
-  @Post('refresh-token')
   @ApiOperation({ summary: 'get user from jwtToken' })
   @ApiResponse({
     status: 200,

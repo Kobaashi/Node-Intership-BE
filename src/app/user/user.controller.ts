@@ -12,6 +12,8 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from 'src/db/entity/user.entity';
@@ -21,6 +23,9 @@ import { UserDto } from 'src/shared/dto/user/user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import * as express from 'express';
+import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
+import { JwtGuard } from 'src/shared/service/guard/auth/jwt.guard';
+import { UserDecorator } from 'src/shared/service/decorator/user.decorator';
 
 @ApiTags('User')
 @Controller('user')
@@ -79,6 +84,7 @@ export class UserController {
     };
   }
 
+  @UseGuards(JwtGuard)
   @Put('/update/:id')
   @ApiOperation({ summary: 'Update user by ID' })
   @ApiParam({ name: 'id', type: String })
@@ -87,7 +93,7 @@ export class UserController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async editUserById(
     @Param('id') id: string,
-    @Body() updateData: Partial<UserDto>,
+    @Body() updateData: UpdateUserDto,
   ): Promise<{ users: UserResponse[]; message: string }> {
     const updatedUser = await this.userService.editUserById(id, updateData);
 
@@ -101,6 +107,7 @@ export class UserController {
     };
   }
 
+  @UseGuards(JwtGuard)
   @Delete('/delete/:id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String })
@@ -113,7 +120,9 @@ export class UserController {
   })
   async deleteUserById(
     @Param('id') id: string,
+    @UserDecorator() user: any,
   ): Promise<{ status_code: number; result: string; message: string }> {
+    console.log('Authenticated user:', user);
     const isDeleted = await this.userService.deleteUserById(id);
     return this.responseService.responseForDelete(
       HttpStatus.OK,

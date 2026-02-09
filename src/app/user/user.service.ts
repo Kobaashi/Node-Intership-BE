@@ -17,6 +17,7 @@ import * as express from 'express';
 import * as jwt from 'jsonwebtoken';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { randomBytes } from 'crypto';
+import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
 
 @Injectable()
 export class UserService {
@@ -109,7 +110,7 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async editUserById(id: string, updateData: Partial<User>): Promise<User | null> {
+  async editUserById(id: string, updateData: UpdateUserDto): Promise<User | null> {
     try {
       const user = await this.getUserById(id);
       if (!user) {
@@ -118,6 +119,9 @@ export class UserService {
       }
       user.firstName = updateData.firstName ?? user.firstName;
       user.secondName = updateData.secondName ?? user.secondName;
+      if (updateData.password) {
+        user.passwordHash = await bcrypt.hash(updateData.password, 10);
+      }
       user.updateAt = new Date();
       const updatedUser = await this.userRepository.save(user);
       this.logger.log(`User with id ${id} successfully updated`);
@@ -130,13 +134,14 @@ export class UserService {
 
   async deleteUserById(id: string): Promise<boolean> {
     try {
-      const user = await this.getUserById(id);
-      if (!user) {
+      const result = await this.userRepository.softDelete(id);
+
+      if (result.affected === 0) {
         this.logger.warn(`User with id ${id} not found for deletion`);
         return false;
       }
-      await this.userRepository.remove(user);
-      this.logger.log(`User with id ${id} successfully deleted`);
+
+      this.logger.log(`User with id ${id} soft deleted`);
       return true;
     } catch (error) {
       this.logger.error(`Error deleting user with id ${id}: ${error.message}`);

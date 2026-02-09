@@ -10,8 +10,6 @@ import { UserSession } from 'src/db/entity/userSession.entity';
 import { Repository } from 'typeorm';
 import * as express from 'express';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
-import { UserDecorator } from 'src/shared/service/decorator/user.decorator';
-import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
 
 @Injectable()
 export class AuthService {
@@ -34,9 +32,10 @@ export class AuthService {
 
     let dbUser;
 
-    // --- 1. Локальний логін ---
     if (loginDto?.email) {
+      console.log('Fetching user by email:', loginDto.email);
       dbUser = await this.userService.getUserByEmail(loginDto.email);
+      console.log('Fetched dbUser:', dbUser);
 
       if (!dbUser) {
         throw new UnauthorizedException('Invalid credentials');
@@ -46,13 +45,17 @@ export class AuthService {
         throw new UnauthorizedException('Password is required');
       }
 
+      this.logger.log('dbUser.email:', dbUser.email);
+      this.logger.log('dbUser.passwordHash:', dbUser.passwordHash);
+
       const isPasswordValid = await bcrypt.compare(loginDto.password, dbUser.passwordHash);
+      this.logger.log('isPasswordValid:', isPasswordValid);
+
       if (!isPasswordValid) {
         throw new UnauthorizedException('Invalid credentials');
       }
     }
 
-    // --- 2. Auth0 логін ---
     if (!dbUser && user?.email) {
       dbUser = await this.userService.getUserByEmail(user.email);
       if (!dbUser) {
@@ -60,12 +63,10 @@ export class AuthService {
       }
     }
 
-    // --- 3. Якщо користувача досі немає ---
     if (!dbUser) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // --- 4. Створення токенів ---
     const accessToken = jwt.sign(
       { id: dbUser.id, email: dbUser.email },
       process.env.TOKEN_SECRET!,
