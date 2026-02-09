@@ -138,13 +138,14 @@ export class UserService {
 
   async deleteMe(id: string): Promise<boolean> {
     try {
-      const user = await this.getUserById(id);
-      if (!user) {
+      const result = await this.userRepository.softDelete(id);
+
+      if (result.affected === 0) {
         this.logger.warn(`User with id ${id} not found for deletion`);
         return false;
       }
-      await this.userRepository.remove(user);
-      this.logger.log(`User with id ${id} successfully deleted`);
+
+      this.logger.log(`User with id ${id} soft deleted`);
       return true;
     } catch (error) {
       this.logger.error(`Error deleting user with id ${id}: ${error.message}`);
