@@ -7,6 +7,9 @@ import { DatabaseService } from './db/database.service';
 import { UserModule } from './app/user/user.module';
 import { PaginationService } from './shared/service/pagination/pagination.service';
 import { ResponsesService } from './shared/service/responses/responses.service';
+import { AuthController } from './app/auth/auth.controller';
+import { AuthService } from './app/auth/auth.service';
+import { AuthModule } from './app/auth/auth.module';
 
 @Module({
   imports: [
@@ -15,8 +18,9 @@ import { ResponsesService } from './shared/service/responses/responses.service';
     }),
     DatabaseModule,
     UserModule,
+    AuthModule,
   ],
   controllers: [AppController],
-  providers: [AppService, DatabaseService, PaginationService, ResponsesService],
+  providers: [AppService],
 })
 export class AppModule {}

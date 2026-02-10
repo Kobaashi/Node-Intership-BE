@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserController } from './user.controller';
 import { UserService } from './user.service';
+import { ResponsesService } from 'src/shared/service/responses/responses.service';
 
 describe('UserController', () => {
   let controller: UserController;
@@ -13,10 +14,17 @@ describe('UserController', () => {
     deleteUserById: jest.fn(),
   };
 
+  const mockResposneService = {
+    responseForDelete: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UserController],
-      providers: [{ provide: UserService, useValue: mockUserService }],
+      providers: [
+        { provide: UserService, useValue: mockUserService },
+        { provide: ResponsesService, useValue: mockResposneService },
+      ],
     }).compile();
 
     controller = module.get<UserController>(UserController);

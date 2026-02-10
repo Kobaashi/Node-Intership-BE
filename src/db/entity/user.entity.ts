@@ -13,7 +13,7 @@ export abstract class User extends Base {
   @Column({ unique: true })
   email: string;
 
-  @Column()
+  @Column({ nullable: true })
   passwordHash: string;
 
   @OneToMany(() => UserSession, (session) => session.user)

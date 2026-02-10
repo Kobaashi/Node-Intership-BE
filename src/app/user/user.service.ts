@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Req,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { User } from 'src/db/entity/user.entity';
 import { DeepPartial, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -7,6 +14,12 @@ import { UserResponse } from 'src/shared/dto/user/user_response.dto';
 import { UserDto } from 'src/shared/dto/user/user.dto';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import * as express from 'express';
+import * as jwt from 'jsonwebtoken';
+import { Auth0Profile } from 'src/shared/interface/auth0.interface';
+import { randomBytes } from 'crypto';
+import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
+import { isUUID } from 'class-validator';
 
 @Injectable()
 export class UserService {
@@ -19,27 +32,48 @@ export class UserService {
     private readonly paginationService: PaginationService,
   ) {}
 
-  async getAllUsers(): Promise<User[]> {
+  async getUsers(page = 1, limit = 5): Promise<PaginationResult<User>> {
+    this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
+
     try {
-      this.logger.log('Fetching all users from database');
-      return this.userRepository.find();
+      return this.paginationService.paginate(this.userRepository, page, limit);
     } catch (error) {
-      this.logger.error(`Error fetching all users: ${error.message}`);
+      this.logger.error(`Error fetching users: ${error.message}`);
       throw new BadRequestException('Cannot fetch users');
     }
   }
 
-  async getAllPaginationUsers(page = 1, limit = 5): Promise<PaginationResult<User>> {
-    return this.paginationService.paginate(this.userRepository, page, limit);
+  async getUserByIdOrAuth0Id(identifier: string): Promise<User | null> {
+    try {
+      this.logger.log(`Fetching user with id: ${identifier}`);
+      let user: User | null = null;
+
+      if (isUUID(identifier)) {
+        user = await this.userRepository.findOne({
+          where: { id: identifier },
+          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+        });
+      } else {
+        user = await this.userRepository.findOne({
+          where: { auth0Id: identifier },
+          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+        });
+      }
+
+      return user;
+    } catch (error) {
+      this.logger.error(`Error fetching user by id ${identifier}: ${error.message}`);
+      throw new BadRequestException('Cannot fetch user by id');
+    }
   }
 
-  async getUserById(id: string): Promise<User | null> {
+  async getUserByEmail(email: string): Promise<User | null> {
     try {
-      this.logger.log(`Fetching user with id: ${id}`);
-      return this.userRepository.findOne({ where: { id } });
+      this.logger.log(`Fetching user with email: ${email}`);
+      return this.userRepository.findOne({ where: { email } });
     } catch (error) {
-      this.logger.error(`Error fetching user by id ${id}: ${error.message}`);
-      throw new BadRequestException('Cannot fetch user by id');
+      this.logger.error(`Error fetching user by email ${email}: ${error.message}`);
+      throw new BadRequestException('Cannot fetch user by email');
     }
   }
 
@@ -78,15 +112,33 @@ export class UserService {
     }
   }
 
-  async editUserById(id: string, updateData: Partial<User>): Promise<User | null> {
+  async createUserFromAuth0(profile: Auth0Profile) {
+    const randomPassword = randomBytes(16).toString('hex');
+    const passwordHash = await bcrypt.hash(randomPassword, UserService.BCRYPT_SALT_ROUNDS);
+
+    const user = this.userRepository.create({
+      auth0Id: profile.sub,
+      firstName: profile.given_name || 'Test',
+      secondName: profile.family_name || 'Test',
+      email: profile.email,
+      passwordHash,
+    });
+
+    return this.userRepository.save(user);
+  }
+
+  async updateMe(id: string, updateData: UpdateUserDto): Promise<User> {
     try {
-      const user = await this.getUserById(id);
+      const user = await this.getUserByIdOrAuth0Id(id);
       if (!user) {
         this.logger.warn(`User with id ${id} not found for update`);
-        return null;
+        throw new NotFoundException(`User with id ${id} not found for update`);
       }
       user.firstName = updateData.firstName ?? user.firstName;
       user.secondName = updateData.secondName ?? user.secondName;
+      if (updateData.password) {
+        user.passwordHash = await bcrypt.hash(updateData.password, 10);
+      }
       user.updateAt = new Date();
       const updatedUser = await this.userRepository.save(user);
       this.logger.log(`User with id ${id} successfully updated`);
@@ -97,15 +149,16 @@ export class UserService {
     }
   }
 
-  async deleteUserById(id: string): Promise<boolean> {
+  async deleteMe(id: string): Promise<boolean> {
     try {
-      const user = await this.getUserById(id);
-      if (!user) {
+      const result = await this.userRepository.softDelete(id);
+
+      if (result.affected === 0) {
         this.logger.warn(`User with id ${id} not found for deletion`);
         return false;
       }
-      await this.userRepository.remove(user);
-      this.logger.log(`User with id ${id} successfully deleted`);
+
+      this.logger.log(`User with id ${id} soft deleted`);
       return true;
     } catch (error) {
       this.logger.error(`Error deleting user with id ${id}: ${error.message}`);
