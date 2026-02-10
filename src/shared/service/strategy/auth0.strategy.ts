@@ -2,11 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import JwksRsa from 'jwks-rsa';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { UserService } from 'src/app/user/user.service';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 
 @Injectable()
 export class Auth0Strategy extends PassportStrategy(Strategy, 'auth0') {
-  constructor() {
+  constructor(private readonly userService: UserService) {
     const jwksUri = process.env.JWKSURI;
     const audience = process.env.AUDIENCE;
     const issuer = process.env.ISSUER!;
@@ -37,11 +38,12 @@ export class Auth0Strategy extends PassportStrategy(Strategy, 'auth0') {
   }
 
   async validate(payload: Auth0Profile) {
-    return {
-      auth0Id: payload.sub,
-      email: payload.email,
-      given_name: payload.given_name,
-      family_name: payload.family_name,
-    };
+    let user = await this.userService.getUserByIdOrAuth0Id(payload.sub);
+    let created: boolean;
+    if (!user) {
+      user = await this.userService.createUserFromAuth0(payload);
+    }
+
+    return user;
   }
 }

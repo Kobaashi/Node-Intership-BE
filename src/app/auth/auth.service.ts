@@ -1,4 +1,12 @@
-import { Injectable, Logger, Req, Res, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
 import { UserService } from '../user/user.service';
@@ -10,6 +18,7 @@ import { UserSession } from 'src/db/entity/userSession.entity';
 import { Repository } from 'typeorm';
 import * as express from 'express';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
+import { User } from 'src/db/entity/user.entity';
 
 @Injectable()
 export class AuthService {
@@ -24,84 +33,78 @@ export class AuthService {
 
   async login(
     loginDto?: LoginDto,
-    @Res() res?: express.Response,
-    user?: Auth0Profile,
+    res?: express.Response,
+    auth0User?: Auth0Profile,
   ): Promise<LoginResponse> {
-    this.logger.log('Login DTO:', loginDto);
-    this.logger.log('Auth0 user:', user);
-
-    let dbUser;
+    let user: User | null = null;
 
     if (loginDto?.email) {
-      console.log('Fetching user by email:', loginDto.email);
-      dbUser = await this.userService.getUserByEmail(loginDto.email);
-      console.log('Fetched dbUser:', dbUser);
-
-      if (!dbUser) {
-        throw new UnauthorizedException('Invalid credentials');
-      }
-
-      if (!loginDto.password) {
-        throw new UnauthorizedException('Password is required');
-      }
-
-      this.logger.log('dbUser.email:', dbUser.email);
-      this.logger.log('dbUser.passwordHash:', dbUser.passwordHash);
-
-      const isPasswordValid = await bcrypt.compare(loginDto.password, dbUser.passwordHash);
-      this.logger.log('isPasswordValid:', isPasswordValid);
-
-      if (!isPasswordValid) {
+      user = await this.userService.getUserByEmail(loginDto.email);
+      if (!user || !(await bcrypt.compare(loginDto.password, user.passwordHash))) {
         throw new UnauthorizedException('Invalid credentials');
       }
     }
 
-    if (!dbUser && user?.email) {
-      dbUser = await this.userService.getUserByEmail(user.email);
-      if (!dbUser) {
-        dbUser = await this.userService.createUserFromAuth0(user);
+    if (!user && auth0User?.email) {
+      user = await this.userService.getUserByEmail(auth0User.email);
+      if (!user) {
+        throw new NotFoundException('Such user not found');
       }
     }
 
-    if (!dbUser) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
+    if (!user) throw new UnauthorizedException('Invalid credentials');
 
-    const accessToken = jwt.sign(
-      { id: dbUser.id, email: dbUser.email },
-      process.env.TOKEN_SECRET!,
-      { expiresIn: '1h' },
-    );
+    const accessToken = this.generateAccessToken(user);
+    const refreshToken = await this.generateRefreshToken(user);
 
-    const refreshToken = crypto.randomBytes(64).toString('hex');
-    const hashedRefreshToken = await bcrypt.hash(refreshToken, AuthService.BCRYPT_SALT_ROUNDS);
-
-    await this.userSessionRepository.save({
-      user: dbUser,
-      refreshTokenHash: hashedRefreshToken,
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-    });
-
-    if (res) {
-      res.cookie('accessToken', accessToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 60 * 60 * 1000,
-        sameSite: 'lax',
-      });
-
-      res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-        sameSite: 'lax',
-      });
-    }
+    if (res) this.setTokensCookies(res, accessToken, refreshToken);
 
     return {
-      email: dbUser.email,
+      email: user.email,
       message: 'Login successful',
     };
+  }
+
+  private generateAccessToken(user: User): string {
+    return jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
+      expiresIn: '1h',
+    });
+  }
+
+  private async generateRefreshToken(user: User): Promise<string> {
+    const refreshtoken = crypto.randomBytes(64).toString('hex');
+    const refreshTokenHash = await bcrypt.hash(refreshtoken, AuthService.BCRYPT_SALT_ROUNDS);
+
+    await this.userSessionRepository.update({ userId: user.id, revoked: false }, { revoked: true });
+
+    const session = this.userSessionRepository.create({
+      userId: user.id,
+      refreshTokenHash,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      auth0Id: user.auth0Id ?? undefined,
+      revoked: false,
+    });
+
+    await this.userSessionRepository.save(session);
+
+    return refreshtoken;
+  }
+
+  private setTokensCookies(res: express.Response, accessToken: string, refreshToken: string) {
+    const isProd = process.env.NODE_ENV === 'production';
+
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
   }
 
   async refresh(@Req() req: express.Request, @Res({ passthrough: true }) res: express.Response) {
@@ -111,27 +114,29 @@ export class AuthService {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    const payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!) as any;
-
-    const user = await this.userService.getUserByEmail(payload['email']);
-
-    if (!user) {
-      throw new UnauthorizedException('User was not found');
-    }
-
-    if (!payload) {
+    let payload: any;
+    try {
+      payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!);
+    } catch (err) {
+      await this.logout(res);
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    const user = await this.userService.getUserByEmail(payload['email']);
+    if (!user) {
+      res.clearCookie('accessToken', { httpOnly: true, path: '/' });
+      res.clearCookie('refreshToken', { httpOnly: true, path: '/' });
+      throw new UnauthorizedException('User was not found');
+    }
+
     if (payload.expiresAt < new Date()) {
+      await this.logout(res);
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    const accessToken = jwt.sign(
-      { id: payload.user.id, email: payload.user.email },
-      process.env.TOKEN_SECRET!,
-      { expiresIn: '1h' },
-    );
+    const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
+      expiresIn: '1h',
+    });
 
     const newRefreshToken = crypto.randomBytes(64).toString('hex');
     const hashedNewRefreshToken = await bcrypt.hash(
@@ -141,47 +146,70 @@ export class AuthService {
 
     payload.refreshTokenHash = hashedNewRefreshToken;
     payload.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    await this.userSessionRepository.save(payload);
+    ((payload.auth0Id = user.auth0Id), await this.userSessionRepository.save(payload));
 
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
       maxAge: 60 * 60 * 1000,
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
     });
 
     res.cookie('refreshToken', newRefreshToken, {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
     });
 
-    return {
-      message: 'Token refreshed successfully',
-    };
+    return { message: 'Token refreshed successfully' };
   }
 
-  async getUserByJwt(accessToken: string) {
-    if (!accessToken) {
-      this.logger.error('AccessToken dont provided');
-      throw new UnauthorizedException('No token provided');
+  async revokeRefreshToken(userId: string, refreshToken?: string) {
+    if (!refreshToken) {
+      throw new BadRequestException('No refresh token provided');
     }
 
-    try {
-      const payload = jwt.verify(accessToken, process.env.TOKEN_SECRET!) as any;
+    const session = await this.userSessionRepository.findOne({
+      where: { userId, revoked: false },
+      order: { createdAt: 'DESC' },
+    });
 
-      const user = await this.userService.getUserByEmail(payload.email);
-
-      if (!user) {
-        throw new UnauthorizedException(`User with which email: ${payload.email}was not found`);
-      }
-
-      return {
-        id: payload.id,
-        email: payload.email,
-        currentUser: user,
-      };
-    } catch (error) {
-      this.logger.error('AccessToken expired or invalid');
-      throw new UnauthorizedException('Invalid or expired token');
+    if (!session) {
+      this.logger.warn(`No active refresh token found for user ${userId}`);
+      throw new NotFoundException(`No active refresh token found for user ${userId}`);
     }
+
+    const match = await bcrypt.compare(refreshToken, session.refreshTokenHash);
+    if (!match) {
+      this.logger.warn(`Refresh token does not match for user ${userId}`);
+      throw new UnauthorizedException(`No active refresh token found for user ${userId}`);
+    }
+
+    session.revoked = true;
+    await this.userSessionRepository.save(session);
+    this.logger.log(`Successfully revoked refresh token for user ${userId}`);
+  }
+
+  async logout(@Res({ passthrough: true }) res: express.Response) {
+    res.cookie('accessToken', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      expires: new Date(0),
+    });
+
+    res.cookie('refreshToken', '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      expires: new Date(0),
+    });
+
+    return { message: 'Logged out successfully' };
   }
 }

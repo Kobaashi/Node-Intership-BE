@@ -3,16 +3,18 @@ import { AuthService } from './auth.service';
 import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import * as express from 'express';
 import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
-import { Cookies } from 'src/shared/service/decorator/cookies.decorator';
-import { Auth0Guard } from 'src/shared/service/guard/auth/auth0.guard';
-import { Auth0User } from 'src/shared/service/decorator/auth0.decorator';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
+import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @UseGuards(Jwt_Auth0Guard)
   @Post('login')
   @ApiOperation({ summary: 'Login user by email and password or via Auth0' })
   @ApiResponse({
@@ -21,12 +23,11 @@ export class AuthController {
     type: [LoginResponse],
   })
   async login(
-    @Body() loginDto: LoginDto,
     @Res({ passthrough: true }) res: express.Response,
-    @Auth0User() user?: Auth0Profile,
+    @Body() loginDto?: LoginDto,
+    @CurrentUser() user?: Auth0Profile,
   ): Promise<LoginResponse> {
-    console.log('Controller login called:', { loginDto, user });
-    return this.authService.login(loginDto, res, user);
+    return await this.authService.login(loginDto, res, user);
   }
 
   @Post('refresh-token')
@@ -39,18 +40,32 @@ export class AuthController {
     return this.authService.refresh(req, res);
   }
 
+  @UseGuards(Jwt_Auth0Guard)
   @Get('me')
   @ApiOperation({ summary: 'get user from jwtToken' })
   @ApiResponse({
     status: 200,
     description: 'Successfully get user from accessToken.',
   })
-  async getUserByJwt(@Cookies('accessToken') token: string) {
-    const user = await this.authService.getUserByJwt(token);
-
+  async getMe(@CurrentUser() user: UserFromJwt) {
     return {
       user,
       message: 'Successfully fetch user by jwt',
     };
+  }
+
+  @UseGuards(Jwt_Auth0Guard)
+  @Post('logout')
+  @ApiOperation({ summary: 'Logout' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully logout.',
+  })
+  async logout(
+    @CurrentUser() user: UserFromJwt,
+    @Res({ passthrough: true }) res: express.Response,
+  ) {
+    await this.authService.revokeRefreshToken(user.id, user.refreshToken);
+    this.authService.logout(res);
   }
 }
