@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import { IsDate, IsNumber, IsOptional, IsUUID } from 'class-validator';
 
 export class BaseDto {
@@ -7,11 +8,13 @@ export class BaseDto {
   @IsDate()
   createdAt: Date;
 
-  @IsDate()
   @IsOptional()
+  @Type(() => Date)
+  @IsDate()
   updateAt?: Date | null;
 
-  @IsDate()
   @IsOptional()
+  @Type(() => Date)
+  @IsDate()
   deletedAt?: Date | null;
 }
