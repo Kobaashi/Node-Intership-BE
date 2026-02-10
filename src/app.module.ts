@@ -10,6 +10,7 @@ import { ResponsesService } from './shared/service/responses/responses.service';
 import { AuthController } from './app/auth/auth.controller';
 import { AuthService } from './app/auth/auth.service';
 import { AuthModule } from './app/auth/auth.module';
+import { CompanyModule } from './app/company/company.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { AuthModule } from './app/auth/auth.module';
     DatabaseModule,
     UserModule,
     AuthModule,
+    CompanyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,109 @@
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Company } from 'src/db/entity/company.entity';
+import { CompanyDto } from 'src/shared/dto/company/company.dto';
+import { CompanyResponse } from 'src/shared/dto/company/company_response.dto';
+import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { Repository } from 'typeorm';
+import { UserService } from '../user/user.service';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { PaginationService } from 'src/shared/service/pagination/pagination.service';
+
+@Injectable()
+export class CompanyService {
+  private readonly logger = new Logger('company');
+
+  constructor(
+    @InjectRepository(Company)
+    private readonly compatyRepository: Repository<Company>,
+    private readonly userService: UserService,
+    private readonly paginationService: PaginationService,
+  ) {}
+
+  // async getCompany() {
+  //   const companies = await this.compatyRepository.find();
+
+  //   return companies;
+  // }
+
+  async getCompany(page = 1, limit = 5): Promise<PaginationResult<Company>> {
+    this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
+
+    try {
+      return this.paginationService.paginate(this.compatyRepository, page, limit);
+    } catch (error) {
+      this.logger.error(`Error fetching users: ${error.message}`);
+      throw new BadRequestException('Cannot fetch users');
+    }
+  }
+
+  async createCompany(companyDto: CompanyDto, user: UserFromJwt): Promise<CompanyResponse> {
+    const dbUser = await this.userService.getUserByEmail(user.email);
+
+    if (!dbUser) {
+      this.logger.error('User not found');
+      throw new NotFoundException('User not found');
+    }
+
+    const newCompany: Company = this.compatyRepository.create({
+      name: companyDto.name,
+      description: companyDto.description,
+      owner: dbUser,
+      createdAt: new Date(),
+      updateAt: null,
+      deletedAt: null,
+    });
+
+    const savedCompany = await this.compatyRepository.save(newCompany);
+
+    return {
+      company: [savedCompany],
+    };
+  }
+
+  async updateCompany(name: string, companyDto: CompanyDto) {
+    try {
+      const company = await this.compatyRepository.findOne({ where: { name } });
+
+      if (!company) {
+        this.logger.error('such company dont exist');
+        throw new NotFoundException('such company dont exist');
+      }
+
+      company.name = companyDto.name ?? company.name;
+      company.description = companyDto.description ?? company.description;
+
+      const updateCompany = this.compatyRepository.save(company);
+      this.logger.log(`Company with name ${company.name} successfully updated`);
+      return updateCompany;
+    } catch (error) {
+      this.logger.error(`Error updating company with name ${name}: ${error.message}`);
+      throw new BadRequestException('Cannot update Company');
+    }
+  }
+
+  async deleteCompany(name: string) {
+    let dbCompany;
+    try {
+      dbCompany = await this.compatyRepository.findOne({ where: { name } });
+
+      if (!dbCompany) {
+        this.logger.error('such company dont exist');
+        throw new NotFoundException('such company dont exist');
+      }
+
+      const result = await this.compatyRepository.softDelete(dbCompany.id);
+
+      if (result.affected === 0) {
+        this.logger.warn(`Company with id ${dbCompany.id} not found for deletion`);
+        return false;
+      }
+
+      this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
+      return dbCompany;
+    } catch (error) {
+      this.logger.error(`Error deleting company with id ${dbCompany.id}: ${error.message}`);
+      throw new BadRequestException('Cannot delete company');
+    }
+  }
+}

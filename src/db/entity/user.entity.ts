@@ -1,9 +1,10 @@
-import { Column, DeleteDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, OneToMany } from 'typeorm';
 import { UserSession } from './userSession.entity';
 import { Base } from './base.entity';
+import { CompanyUser } from './company_user.entity';
 
 @Entity('user')
-export abstract class User extends Base {
+export class User extends Base {
   @Column()
   firstName: string;
 
@@ -15,6 +16,9 @@ export abstract class User extends Base {
 
   @Column({ nullable: true })
   passwordHash: string;
+
+  @OneToMany(() => CompanyUser, (companyUser) => companyUser.user)
+  companyLinks: CompanyUser[];
 
   @OneToMany(() => UserSession, (session) => session.user)
   sessions: UserSession[];
