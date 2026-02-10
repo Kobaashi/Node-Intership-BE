@@ -79,6 +79,7 @@ export class AuthService {
       user,
       refreshTokenHash: hash,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      auth0Id: user.auth0Id,
     });
 
     return token;
@@ -140,7 +141,7 @@ export class AuthService {
 
     payload.refreshTokenHash = hashedNewRefreshToken;
     payload.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await this.userSessionRepository.save(payload);
+    ((payload.auth0Id = user.auth0Id), await this.userSessionRepository.save(payload));
 
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
@@ -159,6 +160,28 @@ export class AuthService {
     });
 
     return { message: 'Token refreshed successfully' };
+  }
+
+  async revokeRefreshToken(userId: string, refreshToken?: string) {
+    if (!refreshToken) {
+      throw new BadRequestException('No refresh token found for current user');
+    }
+
+    const sessions = await this.userSessionRepository.find({
+      where: { userId, revoked: false },
+    });
+
+    for (const session of sessions) {
+      const match = await bcrypt.compare(refreshToken, session.refreshTokenHash);
+      if (match) {
+        session.revoked = true;
+        await this.userSessionRepository.save(session);
+        this.logger.log(`Successfully revoked refresh token for user ${userId}`);
+        return;
+      }
+    }
+
+    this.logger.warn(`Refresh token not found or already revoked for user ${userId}`);
   }
 
   async logout(@Res({ passthrough: true }) res: express.Response) {

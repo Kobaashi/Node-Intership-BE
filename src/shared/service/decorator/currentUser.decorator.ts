@@ -4,5 +4,8 @@ export const CurrentUser = createParamDecorator((data: string, ctx: ExecutionCon
   const request = ctx.switchToHttp().getRequest();
   const user = request.user;
 
-  return data ? user?.[data] : user;
+  const refreshToken = request.cookies?.refreshToken;
+  const currentUser = { ...user, refreshToken };
+
+  return data ? currentUser?.[data] : currentUser;
 });

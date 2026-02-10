@@ -88,9 +88,9 @@ export class UserController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async updateMe(
     @Body() updateData: UpdateUserDto,
-    @Req() req,
+    @CurrentUser() user: UserFromJwt,
   ): Promise<{ users: UserResponse[]; message: string }> {
-    const updatedUser = await this.userService.updateMe(req.user.id, updateData);
+    const updatedUser = await this.userService.updateMe(user.id, updateData);
 
     return {
       users: [updatedUser],

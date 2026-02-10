@@ -27,7 +27,6 @@ export class AuthController {
     @Body() loginDto?: LoginDto,
     @CurrentUser() user?: Auth0Profile,
   ): Promise<LoginResponse> {
-    console.log('Controller login called:', { loginDto, user });
     return await this.authService.login(loginDto, res, user);
   }
 
@@ -66,6 +65,7 @@ export class AuthController {
     @CurrentUser() user: UserFromJwt,
     @Res({ passthrough: true }) res: express.Response,
   ) {
+    await this.authService.revokeRefreshToken(user.id, user.refreshToken);
     this.authService.logout(res);
   }
 }
