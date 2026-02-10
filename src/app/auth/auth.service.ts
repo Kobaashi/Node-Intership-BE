@@ -72,17 +72,22 @@ export class AuthService {
   }
 
   private async generateRefreshToken(user: User): Promise<string> {
-    const token = crypto.randomBytes(64).toString('hex');
-    const hash = await bcrypt.hash(token, AuthService.BCRYPT_SALT_ROUNDS);
+    const refreshtoken = crypto.randomBytes(64).toString('hex');
+    const refreshTokenHash = await bcrypt.hash(refreshtoken, AuthService.BCRYPT_SALT_ROUNDS);
 
-    await this.userSessionRepository.save({
-      user,
-      refreshTokenHash: hash,
+    await this.userSessionRepository.update({ userId: user.id, revoked: false }, { revoked: true });
+
+    const session = this.userSessionRepository.create({
+      userId: user.id,
+      refreshTokenHash,
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      auth0Id: user.auth0Id,
+      auth0Id: user.auth0Id ?? undefined,
+      revoked: false,
     });
 
-    return token;
+    await this.userSessionRepository.save(session);
+
+    return refreshtoken;
   }
 
   private setTokensCookies(res: express.Response, accessToken: string, refreshToken: string) {
@@ -164,24 +169,28 @@ export class AuthService {
 
   async revokeRefreshToken(userId: string, refreshToken?: string) {
     if (!refreshToken) {
-      throw new BadRequestException('No refresh token found for current user');
+      throw new BadRequestException('No refresh token provided');
     }
 
-    const sessions = await this.userSessionRepository.find({
+    const session = await this.userSessionRepository.findOne({
       where: { userId, revoked: false },
+      order: { createdAt: 'DESC' },
     });
 
-    for (const session of sessions) {
-      const match = await bcrypt.compare(refreshToken, session.refreshTokenHash);
-      if (match) {
-        session.revoked = true;
-        await this.userSessionRepository.save(session);
-        this.logger.log(`Successfully revoked refresh token for user ${userId}`);
-        return;
-      }
+    if (!session) {
+      this.logger.warn(`No active refresh token found for user ${userId}`);
+      throw new NotFoundException(`No active refresh token found for user ${userId}`);
     }
 
-    this.logger.warn(`Refresh token not found or already revoked for user ${userId}`);
+    const match = await bcrypt.compare(refreshToken, session.refreshTokenHash);
+    if (!match) {
+      this.logger.warn(`Refresh token does not match for user ${userId}`);
+      throw new UnauthorizedException(`No active refresh token found for user ${userId}`);
+    }
+
+    session.revoked = true;
+    await this.userSessionRepository.save(session);
+    this.logger.log(`Successfully revoked refresh token for user ${userId}`);
   }
 
   async logout(@Res({ passthrough: true }) res: express.Response) {

@@ -10,7 +10,7 @@ export class Base {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', nullable: true, unique: true })
+  @Column({ type: 'varchar', nullable: true })
   auth0Id?: string;
 
   @CreateDateColumn({ name: 'createdAt' })
