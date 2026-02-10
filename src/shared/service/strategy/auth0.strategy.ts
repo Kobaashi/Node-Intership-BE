@@ -39,7 +39,6 @@ export class Auth0Strategy extends PassportStrategy(Strategy, 'auth0') {
 
   async validate(payload: Auth0Profile) {
     let user = await this.userService.getUserByIdOrAuth0Id(payload.sub);
-    let created: boolean;
     if (!user) {
       user = await this.userService.createUserFromAuth0(payload);
     }
