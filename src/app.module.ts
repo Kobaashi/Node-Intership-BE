@@ -11,6 +11,12 @@ import { AuthController } from './app/auth/auth.controller';
 import { AuthService } from './app/auth/auth.service';
 import { AuthModule } from './app/auth/auth.module';
 import { CompanyModule } from './app/company/company.module';
+import { IntitationService } from './intitation/intitation.service';
+import { RequestService } from './request/request.service';
+import { СompanyUserService } from './сompany_user/сompany_user.service';
+import { IntitationController } from './intitation/intitation.controller';
+import { RequestController } from './request/request.controller';
+import { СompanyUserController } from './сompany_user/сompany_user.controller';
 
 @Module({
   imports: [
@@ -22,7 +28,7 @@ import { CompanyModule } from './app/company/company.module';
     AuthModule,
     CompanyModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, IntitationController, RequestController, СompanyUserController],
+  providers: [AppService, IntitationService, RequestService, СompanyUserService],
 })
 export class AppModule {}
