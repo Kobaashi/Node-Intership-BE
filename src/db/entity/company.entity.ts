@@ -14,6 +14,9 @@ export class Company extends Base {
   @ManyToOne(() => User, { eager: true })
   owner: User;
 
+  @Column({ type: 'enum', enum: ['hidden', 'visible'], default: 'visible' })
+  visible: 'hidden' | 'visible';
+
   @OneToMany(() => CompanyUser, (companyUser) => companyUser.company, { cascade: true })
   userLinks: CompanyUser[];
 }

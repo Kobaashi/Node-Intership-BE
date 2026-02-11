@@ -38,7 +38,9 @@ export class CompanyService {
     this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
 
     try {
-      return await this.paginationService.paginate(this.compatyRepository, page, limit);
+      return await this.paginationService.paginate(this.compatyRepository, page, limit, {
+        where: { visible: 'visible' },
+      });
     } catch (error) {
       this.logger.error(`Error fetching users: ${error.message}`);
       throw new BadRequestException('Cannot fetch users');
@@ -98,6 +100,26 @@ export class CompanyService {
     }
   }
 
+  async updateCompanyVisibility(name: string, companyDto: CompanyDto) {
+    try {
+      const company = await this.compatyRepository.findOne({ where: { name } });
+
+      if (!company) {
+        this.logger.error('such company dont exist');
+        throw new NotFoundException('such company dont exist');
+      }
+
+      company.visible = companyDto.visible ?? company.visible;
+
+      const updateCompany = this.compatyRepository.save(company);
+      this.logger.log(`Company with name ${company.name} successfully updated`);
+      return updateCompany;
+    } catch (error) {
+      this.logger.error(`Error updating company with name ${name}: ${error.message}`);
+      throw new BadRequestException('Cannot update Company');
+    }
+  }
+
   async deleteCompany(name: string) {
     let dbCompany;
     try {
@@ -108,7 +130,9 @@ export class CompanyService {
         throw new NotFoundException('such company dont exist');
       }
 
-      const result = await this.compatyRepository.softDelete(dbCompany.id);
+      dbCompany.visible = 'hidden';
+
+      const result = await this.compatyRepository.softDelete({ id: dbCompany.id });
 
       if (result.affected === 0) {
         this.logger.warn(`Company with id ${dbCompany.id} not found for deletion`);
@@ -118,7 +142,7 @@ export class CompanyService {
       this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
       return dbCompany;
     } catch (error) {
-      this.logger.error(`Error deleting company with id ${dbCompany.id}: ${error.message}`);
+      this.logger.error(`Error deleting company: ${error.message}`);
       throw new BadRequestException('Cannot delete company');
     }
   }

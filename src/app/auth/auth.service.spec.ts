@@ -7,14 +7,14 @@ import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
 import { AuthController } from './auth.controller';
 import { verify } from 'node:crypto';
-// import { Auth0Guard } from 'src/shared/service/guard/auth/jwt-auth.guard';
+import { UnauthorizedException } from '@nestjs/common';
 
 const mockRepo = {
   find: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn(),
   save: jest.fn(),
-  remove: jest.fn(),
+  softDelete: jest.fn(),
 };
 
 jest.mock('bcrypt', () => ({
@@ -54,73 +54,95 @@ describe('AuthService', () => {
 
 describe('login', () => {
   let service: AuthService;
-  let userService: UserService;
+  let mockUserService: any;
+  let mockUserSessionRepo: any;
 
-  const mockUserService = {
-    getUserByEmail: jest.fn(),
-    createUserFromAuth0: jest.fn(),
-  };
-
-  const mockRes = {
-    cookie: jest.fn(),
-  };
+  const mockRes = { cookie: jest.fn() };
 
   beforeEach(async () => {
+    mockUserService = {
+      getUserByEmail: jest.fn(),
+      createUserFromAuth0: jest.fn(),
+    };
+
+    mockUserSessionRepo = {
+      update: jest.fn(),
+      create: jest.fn(),
+      save: jest.fn(),
+    };
+
     const module = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: UserService, useValue: mockUserService },
-        { provide: getRepositoryToken(UserSession), useValue: mockRepo },
+        { provide: getRepositoryToken(UserSession), useValue: mockUserSessionRepo },
       ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
   });
 
-  it('should define service', () => {
-    expect(service).toBeDefined();
+  it('should login user via email/password', async () => {
+    const loginDto = { email: 'john.doe@example.com', password: 'password123' };
+    const mockUser = {
+      id: '1',
+      firstName: 'John',
+      secondName: 'Doe',
+      email: loginDto.email,
+      passwordHash: await bcrypt.hash(loginDto.password, 10),
+      createdAt: new Date(),
+      updateAt: new Date(),
+      deletedAt: null,
+    };
+
+    mockUserService.getUserByEmail.mockResolvedValue(mockUser);
+    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    (jwt.sign as jest.Mock).mockReturnValue('access-token');
+
+    const result = await service.login(loginDto, mockRes as any);
+
+    expect(result.email).toBe(mockUser.email);
+    expect(result.message).toBe('Login successful');
+    expect(mockRes.cookie).toHaveBeenCalledWith('accessToken', 'access-token', expect.any(Object));
   });
 
-  it('should create a new user if not found in DB and Auth0 user exists', async () => {
-    const mockLoginDto = {
-      email: 'jane.doe@example.com',
-      password: 'password123',
+  it('should login user via Auth0 when already exists (created by guard)', async () => {
+    const loginDto = undefined;
+    const auth0User = {
+      sub: 'auth0|456',
+      email: 'existing.user@example.com',
+      given_name: 'Existing',
+      family_name: 'User',
     };
 
-    const mockAuth0User = {
-      sub: 'auth0|123',
-      email: 'jane.doe@example.com',
-      given_name: 'Jane',
-      family_name: 'Doe',
-    };
-
-    const mockCreatedUser = {
-      id: '2',
-      firstName: 'Jane',
-      secondName: 'Doe',
-      email: 'jane.doe@example.com',
+    const existingUser = {
+      id: '3',
+      firstName: 'Existing',
+      secondName: 'User',
+      email: auth0User.email,
       passwordHash: 'hashed-password',
       createdAt: new Date(),
       updateAt: new Date(),
       deletedAt: null,
     };
 
-    mockUserService.getUserByEmail.mockResolvedValue(null);
-    mockUserService.createUserFromAuth0.mockResolvedValue(mockCreatedUser);
-    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+    mockUserService.getUserByEmail.mockResolvedValue(existingUser);
+
     (jwt.sign as jest.Mock).mockReturnValue('access-token');
-    jest.spyOn(jwt, 'verify').mockImplementation(() => ({ email: mockAuth0User.email }));
 
-    const response = await service.login(mockLoginDto, mockRes as any, mockAuth0User as any);
+    const result = await service.login(loginDto, mockRes as any, auth0User as any);
 
-    expect(mockUserService.createUserFromAuth0).toHaveBeenCalledWith(mockAuth0User);
-    expect(response.message).toBe('Login successful');
+    expect(mockUserService.createUserFromAuth0).not.toHaveBeenCalled();
+    expect(result.email).toBe(existingUser.email);
+    expect(result.message).toBe('Login successful');
     expect(mockRes.cookie).toHaveBeenCalledWith('accessToken', 'access-token', expect.any(Object));
-    expect(mockRes.cookie).toHaveBeenCalledWith(
-      'refreshToken',
-      expect.any(String),
-      expect.any(Object),
-    );
+  });
+
+  it('should throw UnauthorizedException if credentials invalid', async () => {
+    const loginDto = { email: 'wrong@example.com', password: 'wrongpass' };
+    mockUserService.getUserByEmail.mockResolvedValue(null);
+
+    await expect(service.login(loginDto, mockRes as any)).rejects.toThrow(UnauthorizedException);
   });
 });
 

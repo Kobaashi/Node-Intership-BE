@@ -5,6 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from 'src/db/entity/user.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
+import { BadRequestException } from '@nestjs/common';
 
 const mockRepo = {
   find: jest.fn(),
@@ -50,7 +51,7 @@ describe('getAllUsers', () => {
   let service: UserService;
 
   const mockUserService = {
-    getAllUsers: jest.fn(),
+    getUsers: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -81,14 +82,14 @@ describe('getAllUsers', () => {
         deletedAt: null,
       },
     ];
-    mockUserService.getAllUsers.mockResolvedValue({
+    mockUserService.getUsers.mockResolvedValue({
       status_code: 200,
       detail: { user: mockUsers },
       result: 'working',
       message: 'Successfully fetched all users',
     });
 
-    const response = await service.getAllUsers();
+    const response = await service.getUsers();
 
     expect(response).toEqual({
       status_code: 200,
@@ -97,7 +98,7 @@ describe('getAllUsers', () => {
       message: 'Successfully fetched all users',
     });
 
-    expect(mockUserService.getAllUsers).toHaveBeenCalled();
+    expect(mockUserService.getUsers).toHaveBeenCalled();
   });
 });
 
@@ -105,7 +106,7 @@ describe('getUserById', () => {
   let service: UserService;
 
   const mockUserService = {
-    getUserById: jest.fn(),
+    getUserByIdOrAuth0Id: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -136,14 +137,14 @@ describe('getUserById', () => {
         deletedAt: null,
       },
     ];
-    mockUserService.getUserById.mockResolvedValue({
+    mockUserService.getUserByIdOrAuth0Id.mockResolvedValue({
       status_code: 200,
       detail: { user: mockUsers },
       result: 'working',
       message: 'Successfully fetched all users',
     });
 
-    const response = await service.getUserById(mockUsers[0].id);
+    const response = await service.getUserByIdOrAuth0Id(mockUsers[0].id);
 
     expect(response).toEqual({
       status_code: 200,
@@ -152,7 +153,7 @@ describe('getUserById', () => {
       message: 'Successfully fetched all users',
     });
 
-    expect(mockUserService.getUserById).toHaveBeenCalled();
+    expect(mockUserService.getUserByIdOrAuth0Id).toHaveBeenCalled();
   });
 });
 
@@ -324,14 +325,18 @@ describe('createUserAuth0', () => {
   });
 });
 
-describe('editUserById', () => {
+describe('updateMe', () => {
   let service: UserService;
-  let mockRepo;
+  let mockRepo: any;
+  const mockPaginationService = { paginate: jest.fn() };
 
   beforeEach(async () => {
     mockRepo = {
       findOne: jest.fn(),
       save: jest.fn(),
+      remove: jest.fn(),
+      create: jest.fn(),
+      softDelete: jest.fn(),
     };
 
     const module = await Test.createTestingModule({
@@ -345,19 +350,16 @@ describe('editUserById', () => {
     service = module.get<UserService>(UserService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('should update options of users by id', async () => {
+  it('should update user by id', async () => {
     const mockUser = {
       id: '1',
+      auth0Id: 'auth0|1',
       firstName: 'John',
       secondName: 'Doe',
       email: 'john.doe@example.com',
-      password: '********',
+      passwordHash: 'hashedpassword',
       createdAt: new Date(),
-      updateAt: new Date() || null,
+      updateAt: null,
       deletedAt: null,
     };
 
@@ -367,20 +369,20 @@ describe('editUserById', () => {
     };
 
     mockRepo.findOne.mockResolvedValue(mockUser);
-    mockRepo.save.mockResolvedValue({
-      ...mockUser,
-      ...updateData,
-      updateAt: new Date(),
+    mockRepo.save.mockImplementation(async (user) => ({ ...user }));
+
+    const updatedUser = await service.updateMe(mockUser.auth0Id, updateData);
+
+    expect(updatedUser.firstName).toBe(updateData.firstName);
+    expect(updatedUser.secondName).toBe(updateData.secondName);
+    expect(mockRepo.findOne).toHaveBeenCalledWith({
+      where: { auth0Id: mockUser.auth0Id },
+      select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
     });
 
-    const updateUser = await service.editUserById(mockUser.id, updateData);
-
-    expect(updateUser?.firstName).toEqual(updateData.firstName);
-    expect(updateUser?.secondName).toEqual(updateData.secondName);
-    expect(mockRepo.findOne).toHaveBeenCalledWith({ where: { id: mockUser.id } });
     expect(mockRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: mockUser.id,
+        auth0Id: mockUser.auth0Id,
         firstName: updateData.firstName,
         secondName: updateData.secondName,
       }),
@@ -388,14 +390,18 @@ describe('editUserById', () => {
   });
 });
 
-describe('deleteUserById', () => {
+describe('deleteMe', () => {
   let service: UserService;
-  let mockRepo;
+  let mockRepo: any;
+  const mockPaginationService = { paginate: jest.fn() };
 
   beforeEach(async () => {
     mockRepo = {
       findOne: jest.fn(),
+      save: jest.fn(),
       remove: jest.fn(),
+      create: jest.fn(),
+      softDelete: jest.fn(),
     };
 
     const module = await Test.createTestingModule({
@@ -409,34 +415,32 @@ describe('deleteUserById', () => {
     service = module.get<UserService>(UserService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('should delete users by id', async () => {
+  it('should soft delete user by id', async () => {
     const mockUser = {
       id: '1',
-      firstName: 'John',
-      secondName: 'Doe',
-      email: 'john.doe@example.com',
-      password: '********',
-      createdAt: new Date(),
-      updateAt: new Date() || null,
-      deletedAt: null,
+      auth0Id: 'auth0|1',
     };
 
-    const updateData = {
-      firstName: 'Jane',
-      secondName: 'Smith',
-    };
+    mockRepo.softDelete.mockResolvedValue({ affected: 1 });
 
-    mockRepo.findOne.mockResolvedValue(mockUser);
-    mockRepo.remove.mockResolvedValue(mockUser);
-
-    const result = await service.deleteUserById(mockUser.id);
+    const result = await service.deleteMe(mockUser.id);
 
     expect(result).toBe(true);
-    expect(mockRepo.findOne).toHaveBeenCalledWith({ where: { id: mockUser.id } });
-    expect(mockRepo.remove).toHaveBeenCalledWith(mockUser);
+    expect(mockRepo.softDelete).toHaveBeenCalledWith(mockUser.id);
+  });
+
+  it('should return false if user not found', async () => {
+    mockRepo.softDelete.mockResolvedValue({ affected: 0 });
+
+    const result = await service.deleteMe('non-existent-id');
+
+    expect(result).toBe(false);
+    expect(mockRepo.softDelete).toHaveBeenCalledWith('non-existent-id');
+  });
+
+  it('should throw BadRequestException on error', async () => {
+    mockRepo.softDelete.mockRejectedValue(new Error('DB error'));
+
+    await expect(service.deleteMe('1')).rejects.toThrow(BadRequestException);
   });
 });

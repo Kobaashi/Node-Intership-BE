@@ -17,6 +17,7 @@ export class PaginationService {
       const [data, total] = await repository.findAndCount({
         skip: (page - 1) * limit,
         take: limit,
+        ...options,
       });
 
       this.logger.log(`Fetched ${data.length} users (page ${page})`);

@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -29,13 +30,16 @@ export class CompanyController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getAllPaginationUsers(
-    @Query('page', ParseIntPipe) page = 1,
-    @Query('limit', ParseIntPipe) limit = 5,
+    @Query('page') page = 1,
+    @Query('limit') limit = 5,
   ): Promise<CompanyResponse> {
     const result = await this.companyService.getCompany(page, limit);
 
     return {
       company: result.data,
+      page: result.page,
+      limit: result.limit,
+      total: result.total,
       message: 'Fetched all company successfully with pagination',
     };
   }
@@ -81,6 +85,20 @@ export class CompanyController {
     return {
       companies: updatedCompany,
       message: 'Successfully updated',
+    };
+  }
+
+  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
+  @Post('update/visibility/:name')
+  async updateVisibility(
+    @Body() updateData: CompanyDto,
+    @Param('name') name: string,
+  ): Promise<CompanyResponse> {
+    const updatedCompany = await this.companyService.updateCompanyVisibility(name, updateData);
+
+    return {
+      company: updatedCompany,
+      message: `Successfully update visibility to ${updateData.visible}`,
     };
   }
 

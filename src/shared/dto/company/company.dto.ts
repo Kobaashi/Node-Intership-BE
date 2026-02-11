@@ -1,9 +1,15 @@
-import { IsString, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class CompanyDto {
   @IsString()
-  name: string;
+  @IsOptional()
+  name?: string;
+
+  @IsOptional()
+  @IsIn(['hidden', 'visible'])
+  visible?: 'hidden' | 'visible';
 
   @IsString()
-  description: string;
+  @IsOptional()
+  description?: string;
 }
