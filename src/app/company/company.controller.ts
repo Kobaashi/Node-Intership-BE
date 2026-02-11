@@ -1,5 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
@@ -7,6 +17,7 @@ import { CompanyService } from './company.service';
 import { CompanyDto } from 'src/shared/dto/company/company.dto';
 import { CompanyResponse } from 'src/shared/dto/company/company_response.dto';
 import { Company } from 'src/db/entity/company.entity';
+import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
 
 @ApiTags('Company')
 @Controller('company')
@@ -14,8 +25,29 @@ export class CompanyController {
   constructor(private readonly companyService: CompanyService) {}
 
   @Get()
-  async getCompany() {
-    return this.companyService.getCompany();
+  @ApiOperation({ summary: 'Get all company with pagination' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getAllPaginationUsers(
+    @Query('page', ParseIntPipe) page = 1,
+    @Query('limit', ParseIntPipe) limit = 5,
+  ): Promise<CompanyResponse> {
+    const result = await this.companyService.getCompany(page, limit);
+
+    return {
+      company: result.data,
+      message: 'Fetched all company successfully with pagination',
+    };
+  }
+
+  @Get('/:id')
+  async getCompany(@Param('id') id: string): Promise<CompanyResponse> {
+    const findCompany = await this.companyService.getCompanyById(id);
+
+    return {
+      company: findCompany,
+      message: 'Successfully find company',
+    };
   }
 
   @UseGuards(Jwt_Auth0Guard)
@@ -35,7 +67,7 @@ export class CompanyController {
     };
   }
 
-  @UseGuards(Jwt_Auth0Guard)
+  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('update/:name')
   @ApiOperation({ summary: 'Updating company' })
   @ApiBody({ type: CompanyDto })
@@ -52,7 +84,7 @@ export class CompanyController {
     };
   }
 
-  @UseGuards(Jwt_Auth0Guard)
+  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Delete('delete/:name')
   @ApiOperation({ summary: 'Deleting company' })
   @ApiBody({ type: CompanyDto })

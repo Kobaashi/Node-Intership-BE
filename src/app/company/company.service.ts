@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
+import { CompanyUser } from 'src/db/entity/company_user.entity';
 
 @Injectable()
 export class CompanyService {
@@ -16,21 +17,28 @@ export class CompanyService {
   constructor(
     @InjectRepository(Company)
     private readonly compatyRepository: Repository<Company>,
+    @InjectRepository(CompanyUser)
+    private readonly companyUserRepository: Repository<CompanyUser>,
     private readonly userService: UserService,
     private readonly paginationService: PaginationService,
   ) {}
 
-  // async getCompany() {
-  //   const companies = await this.compatyRepository.find();
+  async getCompanyById(id: string) {
+    const company = await this.compatyRepository.findOne({ where: { id } });
 
-  //   return companies;
-  // }
+    if (!company) {
+      this.logger.error('Cannot find company');
+      throw new NotFoundException('Cannot find company');
+    }
+
+    return company;
+  }
 
   async getCompany(page = 1, limit = 5): Promise<PaginationResult<Company>> {
     this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
 
     try {
-      return this.paginationService.paginate(this.compatyRepository, page, limit);
+      return await this.paginationService.paginate(this.compatyRepository, page, limit);
     } catch (error) {
       this.logger.error(`Error fetching users: ${error.message}`);
       throw new BadRequestException('Cannot fetch users');
@@ -55,6 +63,14 @@ export class CompanyService {
     });
 
     const savedCompany = await this.compatyRepository.save(newCompany);
+
+    const savedComapnyOwner = this.companyUserRepository.create({
+      user: dbUser,
+      company: savedCompany,
+      role: 'OWNER',
+    });
+
+    await this.companyUserRepository.save(savedComapnyOwner);
 
     return {
       company: [savedCompany],

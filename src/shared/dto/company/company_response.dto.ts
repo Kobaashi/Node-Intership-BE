@@ -1,9 +1,9 @@
-import { IsArray, IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 import { Company } from 'src/db/entity/company.entity';
 
 export class CompanyResponse {
-  @IsArray()
-  company?: Array<Company>;
+  @IsOptional()
+  company?: Company | Company[];
 
   @IsString()
   message?: string;
