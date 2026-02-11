@@ -17,7 +17,7 @@ export class Base {
   createdAt: Date;
 
   @UpdateDateColumn({ name: 'updatedAt', nullable: true })
-  updateAt: Date | null;
+  updatedAt: Date | null;
 
   @DeleteDateColumn({ name: 'deletedAt', nullable: true })
   deletedAt: Date | null;

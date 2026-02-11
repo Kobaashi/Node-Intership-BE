@@ -1,8 +1,8 @@
 import { IsString } from 'class-validator';
-import { UserDto } from '../user/user.dto';
+import { CreateUserDto } from '../user/create_user.dto';
 
 export class GeneralResponse<T> {
-  user: UserDto;
+  user: CreateUserDto;
 
   @IsString()
   message?: string;

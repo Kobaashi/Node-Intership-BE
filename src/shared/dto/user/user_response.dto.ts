@@ -1,17 +1,20 @@
 import { Type } from 'class-transformer';
-import { IsDate, IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsDate, IsEmail, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class UserResponse {
   @IsUUID()
   id: string;
 
   @IsString()
+  @IsNotEmpty()
   firstName: string;
 
   @IsString()
+  @IsNotEmpty()
   secondName: string;
 
   @IsEmail()
+  @IsNotEmpty()
   email: string;
 
   @Type(() => Date)
@@ -21,7 +24,7 @@ export class UserResponse {
   @IsOptional()
   @Type(() => Date)
   @IsDate()
-  updateAt: Date | null;
+  updatedAt: Date | null;
 
   @IsOptional()
   @Type(() => Date)
