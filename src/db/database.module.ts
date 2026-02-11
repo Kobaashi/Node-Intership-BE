@@ -18,7 +18,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         synchronize: true,
         migrationsRun: true,
         logging: true,
-        migrations: ['dist/migrations/*.js'],
+        migrations: ['src/db/migrations/*.js'],
       }),
     }),
   ],

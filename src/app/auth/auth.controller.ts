@@ -3,11 +3,11 @@ import { AuthService } from './auth.service';
 import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import * as express from 'express';
 import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
-import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import type { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 
 @ApiTags('Auth')
 @Controller('auth')
