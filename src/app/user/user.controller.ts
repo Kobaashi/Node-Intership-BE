@@ -35,8 +35,8 @@ export class UserController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getAllPaginationUsers(
-    @Query('page', ParseIntPipe) page = 1,
-    @Query('limit', ParseIntPipe) limit = 5,
+    @Query('page') page = 1,
+    @Query('limit') limit = 5,
   ): Promise<{
     users: { data: UserResponse[]; total: number; page: number; limit: number };
     message: string;
