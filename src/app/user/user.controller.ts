@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UserResponse } from 'src/shared/dto/user/user_response.dto';
-import { UserDto } from 'src/shared/dto/user/user.dto';
+import { UserDto } from 'src/shared/dto/user/create_user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';

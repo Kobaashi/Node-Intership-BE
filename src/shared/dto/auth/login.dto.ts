@@ -3,10 +3,12 @@ import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-vali
 export class LoginDto {
   @IsEmail()
   @IsOptional()
+  @IsNotEmpty()
   email: string;
 
   @IsString()
   @MinLength(6)
   @IsOptional()
+  @IsNotEmpty()
   password: string;
 }
