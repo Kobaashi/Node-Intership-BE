@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { Role } from 'src/shared/enum/role.enum';
 import { Repository } from 'typeorm';
 
 @Injectable()
@@ -26,7 +27,7 @@ export class OwnerGuard implements CanActivate {
       where: {
         company: { id: companyId },
         user: { id: user.id },
-        role: 'OWNER',
+        role: Role.OWNER,
       },
     });
 

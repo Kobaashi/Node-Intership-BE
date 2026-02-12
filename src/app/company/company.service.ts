@@ -9,6 +9,7 @@ import { UserService } from '../user/user.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { Role } from 'src/shared/enum/role.enum';
 
 @Injectable()
 export class CompanyService {
@@ -25,6 +26,17 @@ export class CompanyService {
 
   async getCompanyById(id: string) {
     const company = await this.compatyRepository.findOne({ where: { id } });
+
+    if (!company) {
+      this.logger.error('Cannot find company');
+      throw new NotFoundException('Cannot find company');
+    }
+
+    return company;
+  }
+
+  async getCompanyByName(name: string) {
+    const company = await this.compatyRepository.findOne({ where: { name } });
 
     if (!company) {
       this.logger.error('Cannot find company');
@@ -69,7 +81,7 @@ export class CompanyService {
     const savedComapnyOwner = this.companyUserRepository.create({
       user: dbUser,
       company: savedCompany,
-      role: 'OWNER',
+      role: Role.OWNER,
     });
 
     await this.companyUserRepository.save(savedComapnyOwner);

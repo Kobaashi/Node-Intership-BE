@@ -3,20 +3,14 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './db/database.module';
-import { DatabaseService } from './db/database.service';
 import { UserModule } from './app/user/user.module';
-import { PaginationService } from './shared/service/pagination/pagination.service';
 import { ResponsesService } from './shared/service/responses/responses.service';
-import { AuthController } from './app/auth/auth.controller';
-import { AuthService } from './app/auth/auth.service';
 import { AuthModule } from './app/auth/auth.module';
 import { CompanyModule } from './app/company/company.module';
-import { IntitationService } from './intitation/intitation.service';
-import { RequestService } from './request/request.service';
-import { СompanyUserService } from './сompany_user/сompany_user.service';
-import { IntitationController } from './intitation/intitation.controller';
-import { RequestController } from './request/request.controller';
-import { СompanyUserController } from './сompany_user/сompany_user.controller';
+import { InvitationModule } from './app/company/company_actions/invitation/invitation.module';
+import { RequestModule } from './app/company/company_actions/request/request.module';
+import { CompanyUserModule } from './app/company/company_actions/company_user/company_user.module';
+import { UserInvitationModule } from './app/user/actions/user_invitation/user_invitation.module';
 
 @Module({
   imports: [
@@ -27,8 +21,12 @@ import { СompanyUserController } from './сompany_user/сompany_user.controller
     UserModule,
     AuthModule,
     CompanyModule,
+    InvitationModule,
+    RequestModule,
+    CompanyUserModule,
+    UserInvitationModule,
   ],
-  controllers: [AppController, IntitationController, RequestController, СompanyUserController],
-  providers: [AppService, IntitationService, RequestService, СompanyUserService],
+  controllers: [AppController],
+  providers: [AppService, ResponsesService],
 })
 export class AppModule {}
