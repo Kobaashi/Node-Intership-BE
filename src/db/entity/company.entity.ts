@@ -12,7 +12,7 @@ export class Company extends Base {
   description: string;
 
   @ManyToOne(() => User, { eager: true })
-  @JoinColumn({ name: 'owner' })
+  @JoinColumn({ name: 'ownerId' })
   owner: User;
 
   @Column({ type: 'enum', enum: ['hidden', 'visible'], default: 'visible' })

@@ -1,7 +1,16 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
-import { InvatationStatus } from 'src/shared/enum/invitation.enum';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { CompanyInvitation } from 'src/db/entity/invitation.entity';
+import { Role } from 'src/shared/enum/role.enum';
+import { Status } from 'src/shared/enum/status.enum';
 
-export class InvitationResponseDto {
+export class InvitationDto {
+  id: string;
+  status: Status;
+  message?: string;
+}
+
+export class ActionResponseDto {
   @IsEmail()
   @IsString()
   @IsNotEmpty()
@@ -11,5 +20,14 @@ export class InvitationResponseDto {
   @IsNotEmpty()
   companyName: string;
 
-  status: InvatationStatus;
+  status: Status;
+
+  @IsOptional()
+  invitation?: InvitationDto;
+
+  @IsOptional()
+  newMemberEmail?: string;
+
+  @IsOptional()
+  newMemberRole?: Role;
 }

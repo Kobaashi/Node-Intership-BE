@@ -11,6 +11,7 @@ import { InvitationModule } from './app/company/company_actions/invitation/invit
 import { RequestModule } from './app/company/company_actions/request/request.module';
 import { CompanyUserModule } from './app/company/company_actions/company_user/company_user.module';
 import { UserInvitationModule } from './app/user/actions/user_invitation/user_invitation.module';
+import { UserRequestModule } from './app/user/actions/user_request/user_request.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { UserInvitationModule } from './app/user/actions/user_invitation/user_in
     RequestModule,
     CompanyUserModule,
     UserInvitationModule,
+    UserRequestModule,
   ],
   controllers: [AppController],
   providers: [AppService, ResponsesService],

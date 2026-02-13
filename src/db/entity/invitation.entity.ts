@@ -2,7 +2,7 @@ import { Column, Entity, ManyToOne } from 'typeorm';
 import { Company } from './company.entity';
 import { User } from './user.entity';
 import { Base } from './base.entity';
-import { InvatationStatus } from 'src/shared/enum/invitation.enum';
+import { Status } from 'src/shared/enum/status.enum';
 
 @Entity()
 export class CompanyInvitation extends Base {
@@ -17,8 +17,8 @@ export class CompanyInvitation extends Base {
 
   @Column({
     type: 'enum',
-    enum: InvatationStatus,
-    default: InvatationStatus.PENDING,
+    enum: Status,
+    default: Status.PENDING,
   })
-  status: InvatationStatus;
+  status: Status;
 }

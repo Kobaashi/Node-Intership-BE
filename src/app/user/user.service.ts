@@ -96,7 +96,7 @@ export class UserService {
       email: UserDto.email,
       passwordHash,
       createdAt: new Date(),
-      updateAt: null,
+      updatedAt: null,
       deletedAt: null,
     });
 
@@ -139,7 +139,7 @@ export class UserService {
       if (updateData.password) {
         user.passwordHash = await bcrypt.hash(updateData.password, 10);
       }
-      user.updateAt = new Date();
+      user.updatedAt = new Date();
       const updatedUser = await this.userRepository.save(user);
       this.logger.log(`User with id ${id} successfully updated`);
       return updatedUser;

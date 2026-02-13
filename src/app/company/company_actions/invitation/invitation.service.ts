@@ -4,9 +4,9 @@ import { In, Repository } from 'typeorm';
 import { CompanyInvitation } from 'src/db/entity/invitation.entity';
 import { UserService } from 'src/app/user/user.service';
 import { CompanyService } from 'src/app/company/company.service';
-import { InvatationStatus } from 'src/shared/enum/invitation.enum';
-import { SendInvitationDto } from 'src/shared/dto/invitation/send_invatation.dto';
-import { InvitationResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
+import { Status } from 'src/shared/enum/status.enum';
+import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { Company } from 'src/db/entity/company.entity';
 
 @Injectable()
@@ -22,7 +22,7 @@ export class InvitationService {
     private readonly companyService: CompanyService,
   ) {}
 
-  async getCompanyInvitation(ownerId: string) {
+  async getCompanyInvitation(ownerId: string, page = 1, limit = 10) {
     const ownCompany = await this.companyRepo.find({
       where: { owner: { id: ownerId } },
     });
@@ -32,13 +32,15 @@ export class InvitationService {
       throw new NotFoundException('You don’t have any company');
     }
 
-    const invitations = await this.companyInvitationRepo.find({
+    const [invitations, total] = await this.companyInvitationRepo.findAndCount({
       relations: ['company', 'user'],
       where: {
         company: {
           owner: { id: ownerId },
         },
       },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     if (invitations.length === 0) {
@@ -46,10 +48,15 @@ export class InvitationService {
       throw new NotFoundException('Your company has not sent any invitations');
     }
 
-    return invitations;
+    return {
+      data: invitations,
+      total,
+      page,
+      limit,
+    };
   }
 
-  async sendInvitation(sendDto: SendInvitationDto): Promise<InvitationResponseDto> {
+  async sendInvitation(sendDto: SendDto): Promise<ActionResponseDto> {
     this.logger.log(`Sending invitation to ${sendDto.userEmail} for ${sendDto.companyName}`);
 
     const user = await this.userService.getUserByEmail(sendDto.userEmail);
@@ -62,7 +69,7 @@ export class InvitationService {
       where: {
         user: { id: user.id },
         company: { id: company.id },
-        status: InvatationStatus.PENDING,
+        status: Status.PENDING,
       },
     });
 
@@ -72,7 +79,7 @@ export class InvitationService {
       company,
       user,
       message: `Invitation to company ${company.name}`,
-      status: InvatationStatus.PENDING,
+      status: Status.PENDING,
     });
 
     const saved = await this.companyInvitationRepo.save(invitation);
@@ -84,12 +91,12 @@ export class InvitationService {
     };
   }
 
-  async cancelledInvitation(ownerId: string, sendDto: SendInvitationDto) {
+  async cancelledInvitation(ownerId: string, sendDto: SendDto) {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
         company: { name: sendDto.companyName },
-        status: InvatationStatus.PENDING,
+        status: Status.PENDING,
       },
       relations: ['company', 'company.owner', 'user'],
     });
@@ -104,12 +111,16 @@ export class InvitationService {
       throw new ConflictException('You are not the owner and cannot cancel this invitation');
     }
 
-    existing.status = InvatationStatus.CANCELLED;
+    existing.status = Status.CANCELED;
     const updated = await this.companyInvitationRepo.save(existing);
 
     this.logger.log(
       `Invitation to ${sendDto.userEmail} for company ${sendDto.companyName} cancelled by owner ${ownerId}`,
     );
-    return updated;
+    return {
+      userEmail: updated.user.email,
+      companyName: updated.company.name,
+      status: updated.status,
+    };
   }
 }

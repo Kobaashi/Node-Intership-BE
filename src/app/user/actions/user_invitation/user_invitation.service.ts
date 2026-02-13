@@ -10,8 +10,8 @@ import { CompanyUserService } from 'src/app/company/company_actions/company_user
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { CompanyInvitation } from 'src/db/entity/invitation.entity';
-import { SendInvitationDto } from 'src/shared/dto/invitation/send_invatation.dto';
-import { InvatationStatus } from 'src/shared/enum/invitation.enum';
+import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { Status } from 'src/shared/enum/status.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { Repository } from 'typeorm';
 
@@ -27,27 +27,30 @@ export class UserInvitationService {
     private readonly companyUserService: CompanyUserService,
   ) {}
 
-  async getUserInvitation(userId: string) {
-    const invitations = await this.companyInvitationRepo.find({
+  async getUserInvitation(userId: string, page = 1, limit = 10) {
+    const [invitations, total] = await this.companyInvitationRepo.findAndCount({
       relations: ['company', 'company.owner', 'user'],
-      where: { user: { id: userId }, status: InvatationStatus.PENDING },
+      where: { user: { id: userId }, status: Status.PENDING },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
-    if (invitations.length === 0) {
+    const filtered = invitations.filter((inv) => inv.company.owner.id !== userId);
+
+    if (filtered.length === 0) {
       this.logger.error('You don’t have any invitation');
       throw new NotFoundException('You don’t have any invitation');
     }
 
-    return invitations.filter((inv) => inv.company.owner.id !== userId);
+    return { data: filtered, total, page, limit };
   }
 
-  async acceptedInvitation(userId: string, sendDto: SendInvitationDto) {
-    // 1. Знайти існуюче запрошення
+  async acceptedInvitation(userId: string, sendDto: SendDto) {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
         company: { name: sendDto.companyName },
-        status: InvatationStatus.PENDING,
+        status: Status.PENDING,
       },
       relations: ['company', 'company.owner', 'user'],
     });
@@ -57,7 +60,6 @@ export class UserInvitationService {
       throw new NotFoundException('No pending invitation found for this user and company');
     }
 
-    // 2. Перевіряємо, що користувач є отримувачем запрошення
     if (existing.user.id !== userId) {
       this.logger.error('This invitation is not for the current user');
       throw new ForbiddenException('You cannot accept someone else’s invitation');
@@ -77,11 +79,9 @@ export class UserInvitationService {
       );
     }
 
-    // 4. Приймаємо запрошення
-    existing.status = InvatationStatus.ACCEPTED;
+    existing.status = Status.ACCEPTED;
     const updatedInvitation = await this.companyInvitationRepo.save(existing);
 
-    // 5. Додаємо користувача до компанії як MEMBER
     const newMember = await this.companyUserService.createCompanyUser(userId, sendDto.companyName);
 
     this.logger.log(
@@ -91,6 +91,37 @@ export class UserInvitationService {
     return {
       invitation: updatedInvitation,
       newMember,
+      userEmail: newMember.user.email,
+      companyName: updatedInvitation.company.name,
+      status: updatedInvitation.status,
+    };
+  }
+
+  async declinedInvitation(userId: string, sendDto: SendDto) {
+    const existing = await this.companyInvitationRepo.findOne({
+      where: {
+        user: { email: sendDto.userEmail },
+        company: { name: sendDto.companyName },
+        status: Status.PENDING,
+      },
+      relations: ['company', 'company.owner', 'user'],
+    });
+
+    if (!existing) {
+      this.logger.error('No pending invitation found for this user and company');
+      throw new NotFoundException('No pending invitation found for this user and company');
+    }
+
+    existing.status = Status.DECLINED;
+    const updated = await this.companyInvitationRepo.save(existing);
+
+    this.logger.log(
+      `Invitation to ${sendDto.userEmail} for company ${sendDto.companyName} cancelled by user ${userId}`,
+    );
+    return {
+      userEmail: updated.user.email,
+      companyName: updated.company.name,
+      status: updated.status,
     };
   }
 }

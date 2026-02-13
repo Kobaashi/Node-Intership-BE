@@ -19,7 +19,6 @@ import { CompanyUserModule } from '../company/company_actions/company_user/compa
     TypeOrmModule.forFeature([User]),
     PassportModule.register({ defaultStrategy: ['auth0', 'jwt'] }),
     UserInvitationModule,
-    UserRequestModule,
   ],
   providers: [UserService, PaginationService, ResponsesService, Auth0Strategy, JwtStrategy],
   controllers: [UserController],

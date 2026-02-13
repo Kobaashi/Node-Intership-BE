@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,7 +17,8 @@ import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator'
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { Repository } from 'typeorm';
 import { UserInvitationService } from './user_invitation.service';
-import { SendInvitationDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 
 @Controller('user-invitation')
 export class UserInvitationController {
@@ -24,13 +26,29 @@ export class UserInvitationController {
 
   @UseGuards(Jwt_Auth0Guard)
   @Get()
-  async getUserInvitation(@CurrentUser() user: UserFromJwt) {
-    return await this.userInvitationService.getUserInvitation(user.id);
+  async getUserInvitation(
+    @CurrentUser() user: UserFromJwt,
+    @Query('page') page = 1,
+    @Query('limit') limit = 5,
+  ) {
+    return await this.userInvitationService.getUserInvitation(user.id, page, limit);
   }
 
   @UseGuards(Jwt_Auth0Guard)
   @Post('accepted')
-  async cancellInvitation(@CurrentUser() user: UserFromJwt, @Body() sendDto: SendInvitationDto) {
+  async cancellInvitation(
+    @CurrentUser() user: UserFromJwt,
+    @Body() sendDto: SendDto,
+  ): Promise<ActionResponseDto> {
     return await this.userInvitationService.acceptedInvitation(user.id, sendDto);
+  }
+
+  @UseGuards(Jwt_Auth0Guard)
+  @Post('declined')
+  async declinedInvitation(
+    @CurrentUser() user: UserFromJwt,
+    @Body() sendDto: SendDto,
+  ): Promise<ActionResponseDto> {
+    return await this.userInvitationService.declinedInvitation(user.id, sendDto);
   }
 }

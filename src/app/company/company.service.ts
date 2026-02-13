@@ -72,7 +72,7 @@ export class CompanyService {
       description: companyDto.description,
       owner: dbUser,
       createdAt: new Date(),
-      updateAt: null,
+      updatedAt: null,
       deletedAt: null,
     });
 

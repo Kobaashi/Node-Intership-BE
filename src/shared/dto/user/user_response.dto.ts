@@ -21,7 +21,7 @@ export class UserResponse {
   @IsOptional()
   @Type(() => Date)
   @IsDate()
-  updateAt: Date | null;
+  updatedAt: Date | null;
 
   @IsOptional()
   @Type(() => Date)

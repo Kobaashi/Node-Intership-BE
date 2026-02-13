@@ -1,7 +1,7 @@
-export enum InvatationStatus {
+export enum Status {
   PENDING = 'pending',
   ACCEPTED = 'accepted',
   DECLINED = 'declined',
   REJECTED = 'rejected',
-  CANCELLED = 'canceled',
+  CANCELED = 'canceled',
 }
