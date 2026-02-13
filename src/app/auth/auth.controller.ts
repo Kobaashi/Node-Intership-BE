@@ -8,14 +8,12 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
-import { OptionalAuth0Guard } from 'src/shared/service/guard/auth/optional.guard';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @UseGuards(OptionalAuth0Guard)
   @Post('login')
   @ApiOperation({ summary: 'Login user by email and password or via Auth0' })
   @ApiResponse({

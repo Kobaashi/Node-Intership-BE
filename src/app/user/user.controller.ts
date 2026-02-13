@@ -6,7 +6,6 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
-  ParseIntPipe,
   Post,
   Put,
   Query,
@@ -14,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UserResponse } from 'src/shared/dto/user/user_response.dto';
-import { UserDto } from 'src/shared/dto/user/create_user.dto';
+import { CreateUserDto } from 'src/shared/dto/user/create_user.dto';
 import { ResponsesService } from 'src/shared/service/responses/responses.service';
 import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
@@ -68,9 +67,11 @@ export class UserController {
 
   @Post('/create')
   @ApiOperation({ summary: 'Create a new user' })
-  @ApiBody({ type: UserDto })
+  @ApiBody({ type: CreateUserDto })
   @ApiResponse({ status: 201, description: 'User created', type: UserResponse })
-  async createUser(@Body() userDto: UserDto): Promise<{ users: UserResponse[]; message: string }> {
+  async createUser(
+    @Body() userDto: CreateUserDto,
+  ): Promise<{ users: UserResponse[]; message: string }> {
     const savedUser = await this.userService.createUser(userDto);
 
     return {
