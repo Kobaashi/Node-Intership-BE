@@ -15,11 +15,7 @@ import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { Status } from 'src/shared/enum/status.enum';
 import { Repository } from 'typeorm';
 import { UserService } from '../../user.service';
-import { Role } from 'src/shared/enum/role.enum';
-import { CompanyUserService } from 'src/app/company/company_actions/company_user/company_user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
-import { User } from 'src/db/entity/user.entity';
-import { Company } from 'src/db/entity/company.entity';
 
 @Injectable()
 export class UserRequestService {

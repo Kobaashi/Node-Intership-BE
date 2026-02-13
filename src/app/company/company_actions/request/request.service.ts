@@ -1,24 +1,20 @@
 import {
-  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { UserService } from 'src/app/user/user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { UserRequest } from 'src/db/entity/request.entity';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { Repository } from 'typeorm';
-import { CompanyService } from '../../company.service';
-import { CompanyUserService } from '../company_user/company_user.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Status } from 'src/shared/enum/status.enum';
-import { Role } from 'src/shared/enum/role.enum';
 import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
+import { CompanyUserService } from 'src/shared/service/company_user/company_user.service';
 
 @Injectable()
 export class RequestService {
