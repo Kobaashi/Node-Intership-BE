@@ -55,6 +55,23 @@ export class CompanyService {
     }
   }
 
+  async getCompanyByName(userId: string, name: string) {
+    const company = await this.compatyRepository.findOne({
+      where: [
+        { name, visible: 'visible' },
+        { name, visible: 'hidden', owner: { id: userId } },
+      ],
+      relations: ['owner'],
+    });
+
+    if (!company) {
+      this.logger.error('Cannot find company');
+      throw new NotFoundException('Cannot find company');
+    }
+
+    return company;
+  }
+
   async createCompany(companyDto: CompanyDto, user: UserFromJwt): Promise<CompanyResponse> {
     const dbUser = await this.userService.getUserByEmail(user.email);
 
