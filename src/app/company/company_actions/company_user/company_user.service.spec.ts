@@ -96,4 +96,75 @@ describe('CompanyUserService', () => {
       });
     });
   });
+
+  describe('updateMemberToAdmin', () => {
+    it('should throw if user does not exist', async () => {
+      (userServiceMock.getUserByEmail as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.updateMemberToAdmin({ userEmail: 'bob@test.com', companyName: 'ABC' }, 'owner1'),
+      ).rejects.toThrow('Such user dont exist');
+    });
+
+    it('should throw if company does not exist', async () => {
+      (userServiceMock.getUserByEmail as jest.Mock).mockResolvedValue({ email: 'bob@test.com' });
+      (companyServiceMock.getCompanyByName as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.updateMemberToAdmin({ userEmail: 'bob@test.com', companyName: 'ABC' }, 'owner1'),
+      ).rejects.toThrow('Such company dont exist');
+    });
+
+    it('should throw if user is not member', async () => {
+      (userServiceMock.getUserByEmail as jest.Mock).mockResolvedValue({ email: 'bob@test.com' });
+      (companyServiceMock.getCompanyByName as jest.Mock).mockResolvedValue({ name: 'ABC' });
+      (repoMock.findOne as jest.Mock).mockResolvedValue(null);
+
+      await expect(
+        service.updateMemberToAdmin({ userEmail: 'bob@test.com', companyName: 'ABC' }, 'owner1'),
+      ).rejects.toThrow('User is not a member of this company');
+    });
+
+    it('should update role to ADMIN', async () => {
+      const mockCompanyUser = {
+        user: { email: 'bob@test.com' },
+        company: { name: 'ABC' },
+        role: Role.MEMBER,
+      };
+      (userServiceMock.getUserByEmail as jest.Mock).mockResolvedValue({ email: 'bob@test.com' });
+      (companyServiceMock.getCompanyByName as jest.Mock).mockResolvedValue({ name: 'ABC' });
+      (repoMock.findOne as jest.Mock).mockResolvedValue(mockCompanyUser);
+      (repoMock.save as jest.Mock).mockImplementation((entity) => Promise.resolve({ ...entity }));
+
+      const result = await service.updateMemberToAdmin(
+        { userEmail: 'bob@test.com', companyName: 'ABC' },
+        'owner1',
+      );
+
+      expect(result.role).toBe(Role.ADMIN);
+      expect(repoMock.save).toHaveBeenCalledWith(mockCompanyUser);
+    });
+  });
+
+  describe('updateAdminToMember', () => {
+    it('should demote ADMIN to MEMBER', async () => {
+      const mockCompanyUser = {
+        user: { email: 'bob@test.com' },
+        company: { name: 'ABC' },
+        role: Role.ADMIN,
+      };
+      (userServiceMock.getUserByEmail as jest.Mock).mockResolvedValue({ email: 'bob@test.com' });
+      (companyServiceMock.getCompanyByName as jest.Mock).mockResolvedValue({ name: 'ABC' });
+      (repoMock.findOne as jest.Mock).mockResolvedValue(mockCompanyUser);
+      (repoMock.save as jest.Mock).mockImplementation((entity) => Promise.resolve({ ...entity }));
+
+      const result = await service.updateAdminToMember(
+        { userEmail: 'bob@test.com', companyName: 'ABC' },
+        'owner1',
+      );
+
+      expect(result.role).toBe(Role.MEMBER);
+      expect(repoMock.save).toHaveBeenCalledWith(mockCompanyUser);
+    });
+  });
 });

@@ -9,9 +9,11 @@ import { PaginationService } from 'src/shared/service/pagination/pagination.serv
 import { UserModule } from 'src/app/user/user.module';
 import { UserService } from 'src/app/user/user.service';
 import { User } from 'src/db/entity/user.entity';
+import { CompanyUserController } from './company_user.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Company, CompanyUser, CompanyInvitation, User])],
+  controllers: [CompanyUserController],
   providers: [CompanyUserService, CompanyService, PaginationService, UserService],
   exports: [CompanyUserService],
 })

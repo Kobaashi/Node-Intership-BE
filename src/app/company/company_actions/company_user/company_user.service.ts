@@ -5,6 +5,8 @@ import { Repository } from 'typeorm';
 import { CompanyService } from '../../company.service';
 import { UserService } from 'src/app/user/user.service';
 import { Role } from 'src/shared/enum/role.enum';
+import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { send } from 'node:process';
 
 @Injectable()
 export class CompanyUserService {
@@ -50,5 +52,77 @@ export class CompanyUserService {
     const savedUserToCompany = await this.companyUserRepo.save(addUserToCompany);
 
     return savedUserToCompany;
+  }
+
+  async updateMemberToAdmin(sendDto: SendDto, userId: string) {
+    const user = await this.userService.getUserByEmail(sendDto.userEmail);
+
+    if (!user) {
+      this.logger.error('Such user dont exist');
+      throw new NotFoundException('Such user dont exist');
+    }
+
+    const company = await this.companyService.getCompanyByName(userId, sendDto.companyName);
+
+    if (!company) {
+      this.logger.error('Such company dont exist');
+      throw new NotFoundException('Such company dont exist');
+    }
+
+    const companyUser = await this.companyUserRepo.findOne({
+      where: {
+        user: { email: user.email },
+        company: { name: company.name },
+        role: Role.MEMBER,
+      },
+      relations: ['user', 'company'],
+    });
+
+    if (!companyUser) {
+      this.logger.error('User is not a member of this company');
+      throw new NotFoundException('User is not a member of this company');
+    }
+
+    companyUser.role = Role.ADMIN;
+
+    const updatedToAdmin = await this.companyUserRepo.save(companyUser);
+    this.logger.log(`User ${user.email} promoted to ADMIN in company ${company.name}`);
+    return updatedToAdmin;
+  }
+
+  async updateAdminToMember(sendDto: SendDto, userId: string) {
+    const user = await this.userService.getUserByEmail(sendDto.userEmail);
+
+    if (!user) {
+      this.logger.error('Such user dont exist');
+      throw new NotFoundException('Such user dont exist');
+    }
+
+    const company = await this.companyService.getCompanyByName(userId, sendDto.companyName);
+
+    if (!company) {
+      this.logger.error('Such company dont exist');
+      throw new NotFoundException('Such company dont exist');
+    }
+
+    const companyUser = await this.companyUserRepo.findOne({
+      where: {
+        user: { email: user.email },
+        company: { name: company.name },
+        role: Role.ADMIN,
+      },
+      relations: ['user', 'company'],
+    });
+
+    if (!companyUser) {
+      this.logger.error('User is not a member of this company');
+      throw new NotFoundException('User is not a member of this company');
+    }
+
+    companyUser.role = Role.MEMBER;
+
+    const updatedToAdmin = await this.companyUserRepo.save(companyUser);
+    this.logger.log(`User ${user.email} demoted  to Member in company ${company.name}`);
+    return updatedToAdmin;
   }
 }
