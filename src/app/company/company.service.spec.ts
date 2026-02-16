@@ -87,7 +87,7 @@ describe('getCompanyById', () => {
       message: 'Successfully fetched company by id',
     });
 
-    const response = await service.getCompanyById(mockCompany[0].id);
+    const response = await service.getCompanyById(mockUsers[0].id, mockCompany[0].id);
     expect(response).toEqual({
       status_code: 200,
       detail: { user: mockUsers, company: mockCompany },
