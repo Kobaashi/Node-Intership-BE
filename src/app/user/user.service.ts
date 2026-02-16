@@ -11,7 +11,7 @@ import { DeepPartial, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { UserResponse } from 'src/shared/dto/user/user_response.dto';
-import { UserDto } from 'src/shared/dto/user/user.dto';
+import { CreateUserDto } from 'src/shared/dto/user/create_user.dto';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import * as express from 'express';
@@ -77,23 +77,23 @@ export class UserService {
     }
   }
 
-  async createUser(UserDto: UserDto): Promise<UserResponse> {
-    const passwordHash = await bcrypt.hash(UserDto.password, UserService.BCRYPT_SALT_ROUNDS);
+  async createUser(createUserDto: CreateUserDto): Promise<UserResponse> {
+    const passwordHash = await bcrypt.hash(createUserDto.password, UserService.BCRYPT_SALT_ROUNDS);
 
     const existingEmail = await this.userRepository.findOne({
-      where: { email: UserDto.email },
+      where: { email: createUserDto.email },
     });
 
     if (existingEmail) {
-      this.logger.warn(`Trying sign up with existing email: ${UserDto.email}`);
+      this.logger.warn(`Trying sign up with existing email: ${createUserDto.email}`);
 
       throw new BadRequestException('Email alredy in use');
     }
 
     const newUser: DeepPartial<User> = this.userRepository.create({
-      firstName: UserDto.firstName,
-      secondName: UserDto.secondName,
-      email: UserDto.email,
+      firstName: createUserDto.firstName,
+      secondName: createUserDto.secondName,
+      email: createUserDto.email,
       passwordHash,
       createdAt: new Date(),
       updatedAt: null,

@@ -15,11 +15,8 @@ import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { Status } from 'src/shared/enum/status.enum';
 import { Repository } from 'typeorm';
 import { UserService } from '../../user.service';
-import { Role } from 'src/shared/enum/role.enum';
-import { CompanyUserService } from 'src/app/company/company_actions/company_user/company_user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
-import { User } from 'src/db/entity/user.entity';
-import { Company } from 'src/db/entity/company.entity';
+import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 
 @Injectable()
 export class UserRequestService {
@@ -50,21 +47,21 @@ export class UserRequestService {
     return { data: requests, total, page, limit };
   }
 
-  async sendRequest(userEmail: string, sendDto: SendDto): Promise<ActionResponseDto> {
+  async sendRequest(currentUser: UserFromJwt, sendDto: SendDto): Promise<ActionResponseDto> {
     this.logger.log(`Sending invitation to ${sendDto.companyName} for ${sendDto.userEmail}`);
 
-    if (!userEmail) {
+    if (!currentUser.email) {
       this.logger.error('You are not logged in');
       throw new UnauthorizedException('You are not logged in');
     }
 
-    const user = await this.userService.getUserByEmail(userEmail);
+    const user = await this.userService.getUserByEmail(currentUser.email);
     if (!user) {
       this.logger.error('Such user dont exist');
       throw new UnauthorizedException('Such user dont exist');
     }
 
-    const company = await this.companyService.getCompanyByName(sendDto.companyName);
+    const company = await this.companyService.getCompanyByName(currentUser.id, sendDto.companyName);
     if (!company) throw new NotFoundException('Company does not exist');
 
     const existing = await this.userRequestRepo.findOne({

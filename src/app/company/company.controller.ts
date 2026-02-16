@@ -29,8 +29,12 @@ export class CompanyController {
   @ApiOperation({ summary: 'Get all company with pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  async getCompany(@Query('page') page = 1, @Query('limit') limit = 5): Promise<CompanyResponse> {
-    const result = await this.companyService.getCompany(page, limit);
+  async getCompany(
+    @Query('page') page = 1,
+    @Query('limit') limit = 5,
+    @CurrentUser() user: UserFromJwt,
+  ): Promise<CompanyResponse> {
+    const result = await this.companyService.getCompany(user.id, page, limit);
 
     return {
       company: result.data,
@@ -42,8 +46,11 @@ export class CompanyController {
   }
 
   @Get('/:id')
-  async getCompanyById(@Param('id') id: string): Promise<CompanyResponse> {
-    const findCompany = await this.companyService.getCompanyById(id);
+  async getCompanyById(
+    @Param('id') id: string,
+    @CurrentUser() user: UserFromJwt,
+  ): Promise<CompanyResponse> {
+    const findCompany = await this.companyService.getCompanyById(user.id, id);
 
     return {
       company: findCompany,
@@ -51,9 +58,12 @@ export class CompanyController {
     };
   }
 
-  @Get('/:id')
-  async getCompanyByName(@Param('name') name: string): Promise<CompanyResponse> {
-    const findCompany = await this.companyService.getCompanyById(name);
+  @Get('/:name')
+  async getCompanyByName(
+    @Param('name') name: string,
+    @CurrentUser() user: UserFromJwt,
+  ): Promise<CompanyResponse> {
+    const findCompany = await this.companyService.getCompanyByName(user.id, name);
 
     return {
       company: findCompany,

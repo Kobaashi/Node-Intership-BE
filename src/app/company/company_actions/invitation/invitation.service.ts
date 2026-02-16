@@ -56,13 +56,13 @@ export class InvitationService {
     };
   }
 
-  async sendInvitation(sendDto: SendDto): Promise<ActionResponseDto> {
+  async sendInvitation(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     this.logger.log(`Sending invitation to ${sendDto.userEmail} for ${sendDto.companyName}`);
 
     const user = await this.userService.getUserByEmail(sendDto.userEmail);
     if (!user) throw new NotFoundException('User does not exist');
 
-    const company = await this.companyService.getCompanyByName(sendDto.companyName);
+    const company = await this.companyService.getCompanyByName(userId, sendDto.companyName);
     if (!company) throw new NotFoundException('Company does not exist');
 
     const existing = await this.companyInvitationRepo.findOne({

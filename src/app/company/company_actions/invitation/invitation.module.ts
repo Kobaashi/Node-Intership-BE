@@ -7,9 +7,10 @@ import { InvitationController } from './invitation.controller';
 import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
 import { UserModule } from 'src/app/user/user.module';
 import { CompanyModule } from '../../company.module';
-import { CompanyUserModule } from '../company_user/company_user.module';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { CompanyUserService } from '../company_user/company_user.service';
+import { CompanyUserModule } from '../company_user/company_user.module';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { CompanyUser } from 'src/db/entity/company_user.entity';
     CompanyUserModule,
   ],
   controllers: [InvitationController],
-  providers: [InvitationService, OwnerGuard],
+  providers: [InvitationService, OwnerGuard, CompanyUserService],
   exports: [InvitationService],
 })
 export class InvitationModule {}

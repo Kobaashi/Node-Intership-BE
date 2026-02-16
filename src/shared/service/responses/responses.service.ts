@@ -1,8 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import { UserService } from 'src/app/user/user.service';
-import { User } from 'src/db/entity/user.entity';
-import { UserDto } from 'src/shared/dto/user/user.dto';
-import { UserResponse } from 'src/shared/dto/user/user_response.dto';
+import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ResponsesService {

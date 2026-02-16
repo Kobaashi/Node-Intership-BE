@@ -1,9 +1,9 @@
 import { IsArray, IsString } from 'class-validator';
-import { UserDto } from '../user/user.dto';
+import { CreateUserDto } from '../user/create_user.dto';
 import { Company } from 'src/db/entity/company.entity';
 
-export class GeneralResponse {
-  user: UserDto;
+export class GeneralResponse<T> {
+  user: CreateUserDto;
 
   @IsArray()
   company?: Array<Company>;

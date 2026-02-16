@@ -18,7 +18,7 @@ export class CompanyUserService {
   ) {}
 
   async createCompanyUser(userId: string, companyName: string) {
-    const company = await this.companyService.getCompanyByName(companyName);
+    const company = await this.companyService.getCompanyByName(userId, companyName);
 
     if (!company) {
       this.logger.error('Such company dont exist');

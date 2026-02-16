@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { CompanyUserController } from './company_user_controller';
+import { CompanyUserController } from './company_user.controller';
 
 describe('СompanyUserController', () => {
   let controller: CompanyUserController;

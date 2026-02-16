@@ -23,8 +23,11 @@ export class InvitationController {
 
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('send')
-  async sendInvitation(@Body() sendDto: SendDto): Promise<ActionResponseDto> {
-    return await this.invitationService.sendInvitation(sendDto);
+  async sendInvitation(
+    @Body() sendDto: SendDto,
+    @CurrentUser() user: UserFromJwt,
+  ): Promise<ActionResponseDto> {
+    return await this.invitationService.sendInvitation(user.id, sendDto);
   }
 
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)

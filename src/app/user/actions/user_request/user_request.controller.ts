@@ -23,7 +23,7 @@ export class UserRequestController {
   @UseGuards(Jwt_Auth0Guard)
   @Post('send')
   async sendRequest(@CurrentUser() user: UserFromJwt, @Body() sendDto: SendDto) {
-    return await this.userRequestService.sendRequest(user.email, sendDto);
+    return await this.userRequestService.sendRequest(user, sendDto);
   }
 
   @UseGuards(Jwt_Auth0Guard)
