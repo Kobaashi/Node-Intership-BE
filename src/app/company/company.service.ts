@@ -24,8 +24,14 @@ export class CompanyService {
     private readonly paginationService: PaginationService,
   ) {}
 
-  async getCompanyById(id: string) {
-    const company = await this.compatyRepository.findOne({ where: { id } });
+  async getCompanyById(userId: string, id: string) {
+    const company = await this.compatyRepository.findOne({
+      where: [
+        { id, visible: 'visible' },
+        { id, visible: 'hidden', owner: { id: userId } },
+      ],
+      relations: ['owner'],
+    });
 
     if (!company) {
       this.logger.error('Cannot find company');
@@ -35,23 +41,13 @@ export class CompanyService {
     return company;
   }
 
-  async getCompanyByName(name: string) {
-    const company = await this.compatyRepository.findOne({ where: { name } });
-
-    if (!company) {
-      this.logger.error('Cannot find company');
-      throw new NotFoundException('Cannot find company');
-    }
-
-    return company;
-  }
-
-  async getCompany(page = 1, limit = 5): Promise<PaginationResult<Company>> {
+  async getCompany(userId: string, page = 1, limit = 5): Promise<PaginationResult<Company>> {
     this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
 
     try {
       return await this.paginationService.paginate(this.compatyRepository, page, limit, {
-        where: { visible: 'visible' },
+        where: [{ visible: 'visible' }, { visible: 'hidden', owner: { id: userId } }],
+        relations: ['owner'],
       });
     } catch (error) {
       this.logger.error(`Error fetching users: ${error.message}`);
