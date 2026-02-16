@@ -14,7 +14,6 @@ import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @UseGuards(Jwt_Auth0Guard)
   @Post('login')
   @ApiOperation({ summary: 'Login user by email and password or via Auth0' })
   @ApiResponse({

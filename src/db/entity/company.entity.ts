@@ -1,0 +1,22 @@
+import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
+import { Base } from './base.entity';
+import { CompanyUser } from './company_user.entity';
+import { User } from './user.entity';
+
+@Entity('company')
+export class Company extends Base {
+  @Column({ unique: true })
+  name: string;
+
+  @Column()
+  description: string;
+
+  @ManyToOne(() => User, { eager: true })
+  owner: User;
+
+  @Column({ type: 'enum', enum: ['hidden', 'visible'], default: 'visible' })
+  visible: 'hidden' | 'visible';
+
+  @OneToMany(() => CompanyUser, (companyUser) => companyUser.company, { cascade: true })
+  userLinks: CompanyUser[];
+}
