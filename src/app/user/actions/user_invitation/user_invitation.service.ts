@@ -6,14 +6,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { CompanyUserService } from 'src/app/company/company_actions/company_user/company_user.service';
-import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { CompanyInvitation } from 'src/db/entity/invitation.entity';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { Status } from 'src/shared/enum/status.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { Repository } from 'typeorm';
+import { CompanyUserService } from 'src/shared/service/company_user/company_user.service';
 
 @Injectable()
 export class UserInvitationService {
