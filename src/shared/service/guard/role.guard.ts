@@ -8,10 +8,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Role } from 'src/shared/enum/role.enum';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 @Injectable()
-export class AdminGuard implements CanActivate {
+export class RoleGuard implements CanActivate {
   private readonly logger = new Logger('AdminGuard');
 
   constructor(
@@ -28,7 +28,7 @@ export class AdminGuard implements CanActivate {
       where: {
         company: { id: companyId },
         user: { id: user.id },
-        role: Role.ADMIN,
+        role: In([Role.OWNER, Role.ADMIN]),
       },
       relations: ['company', 'user'],
     });

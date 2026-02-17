@@ -32,7 +32,7 @@ import { QuizzesModule } from './app/quizzes/quizzes.module';
     UserRequestModule,
     QuizzesModule,
   ],
-  controllers: [AppController, QuizzesController],
-  providers: [AppService, ResponsesService, QuizzesService],
+  controllers: [AppController],
+  providers: [AppService, ResponsesService],
 })
 export class AppModule {}

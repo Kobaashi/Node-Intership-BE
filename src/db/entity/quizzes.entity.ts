@@ -1,6 +1,7 @@
 import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 import { Base } from './base.entity';
 import { Company } from './company.entity';
+import { User } from './user.entity';
 
 @Entity()
 export class Quiz extends Base {
@@ -18,6 +19,12 @@ export class Quiz extends Base {
 
   @OneToMany(() => QuizQuestion, (question) => question.quiz, { cascade: true })
   questions: QuizQuestion[];
+
+  @ManyToOne(() => User, (user) => user.quizzes, { nullable: false })
+  createdBy: User;
+
+  @ManyToOne(() => User, { nullable: true })
+  updatedBy: User | null;
 }
 
 @Entity()
