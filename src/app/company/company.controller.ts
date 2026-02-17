@@ -18,7 +18,7 @@ import { CompanyService } from './company.service';
 import { CompanyDto } from 'src/shared/dto/company/company.dto';
 import { CompanyResponse } from 'src/shared/dto/company/company_response.dto';
 import { Company } from 'src/db/entity/company.entity';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 
 @ApiTags('Company')
 @Controller('company')

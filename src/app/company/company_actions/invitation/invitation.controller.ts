@@ -3,7 +3,7 @@ import { InvitationService } from './invitation.service';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 

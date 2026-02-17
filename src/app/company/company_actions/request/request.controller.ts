@@ -5,7 +5,7 @@ import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { RequestService } from './request.service';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 
 @Controller('request')
 export class RequestController {

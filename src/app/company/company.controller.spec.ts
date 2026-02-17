@@ -4,7 +4,7 @@ import { CompanyService } from './company.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 
 describe('CompanyController', () => {
   let controller: CompanyController;

@@ -12,6 +12,9 @@ import { RequestModule } from './app/company/company_actions/request/request.mod
 import { CompanyUserModule } from './app/company/company_actions/company_user/company_user.module';
 import { UserInvitationModule } from './app/user/actions/user_invitation/user_invitation.module';
 import { UserRequestModule } from './app/user/actions/user_request/user_request.module';
+import { QuizzesService } from './app/quizzes/quizzes.service';
+import { QuizzesController } from './app/quizzes/quizzes.controller';
+import { QuizzesModule } from './app/quizzes/quizzes.module';
 
 @Module({
   imports: [
@@ -27,8 +30,9 @@ import { UserRequestModule } from './app/user/actions/user_request/user_request.
     CompanyUserModule,
     UserInvitationModule,
     UserRequestModule,
+    QuizzesModule,
   ],
-  controllers: [AppController],
-  providers: [AppService, ResponsesService],
+  controllers: [AppController, QuizzesController],
+  providers: [AppService, ResponsesService, QuizzesService],
 })
 export class AppModule {}
