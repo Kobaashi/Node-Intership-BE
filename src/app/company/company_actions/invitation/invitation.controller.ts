@@ -6,11 +6,16 @@ import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Invitation to user')
 @Controller('invitation')
 export class InvitationController {
   constructor(private readonly invitationService: InvitationService) {}
 
+  @ApiOperation({ summary: 'Get all invitations sent by the company' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Get()
   async getCompanyInvitations(
@@ -21,6 +26,9 @@ export class InvitationController {
     return await this.invitationService.getCompanyInvitation(user.id, page, limit);
   }
 
+  @ApiOperation({ summary: 'Send an invitation to a user' })
+  @ApiBody({ type: ActionResponseDto })
+  @ApiResponse({ status: 201, description: 'invatation sent', type: ActionResponseDto })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('send')
   async sendInvitation(
@@ -30,6 +38,9 @@ export class InvitationController {
     return await this.invitationService.sendInvitation(user.id, sendDto);
   }
 
+  @ApiOperation({ summary: 'Cancel a sent invitation' })
+  @ApiBody({ type: ActionResponseDto })
+  @ApiResponse({ status: 201, description: 'invatation cancelled', type: ActionResponseDto })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('cancelled')
   async cancellInvitation(
