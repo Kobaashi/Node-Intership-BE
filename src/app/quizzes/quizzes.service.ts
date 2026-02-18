@@ -218,4 +218,30 @@ export class QuizzesService {
       message: 'Quiz successfully updated',
     };
   }
+
+  async deleteQuiz(userId: string, quizId: string, companyName: string) {
+    if (!userId) {
+      this.logger.error('You are not login');
+      throw new UnauthorizedException('You are not login');
+    }
+
+    const user = await this.userService.getUserByIdOrAuth0Id(userId);
+
+    if (!user) {
+      this.logger.error('Such user dont exist');
+      throw new NotFoundException('Such user dont exist');
+    }
+
+    const quiz = await this.quizRepo.findOne({
+      where: { id: quizId, company: { name: companyName } },
+      relations: ['questions', 'questions.options', 'company'],
+    });
+
+    if (!quiz) {
+      this.logger.error('Quiz not found');
+      throw new NotFoundException('Quiz not found');
+    }
+
+    await this.quizRepo.softRemove(quiz);
+  }
 }
