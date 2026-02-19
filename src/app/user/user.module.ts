@@ -10,11 +10,15 @@ import { PassportModule } from '@nestjs/passport';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { Auth0Strategy } from 'src/shared/service/strategy/auth0.strategy';
 import { JwtStrategy } from 'src/shared/service/strategy/jwt.strategy';
+import { UserInvitationModule } from './actions/user_invitation/user_invitation.module';
+import { UserRequestModule } from './actions/user_request/user_request.module';
+import { CompanyUserModule } from '../company/company_actions/company_user/company_user.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
     PassportModule.register({ defaultStrategy: ['auth0', 'jwt'] }),
+    UserInvitationModule,
   ],
   providers: [UserService, PaginationService, ResponsesService, Auth0Strategy, JwtStrategy],
   controllers: [UserController],

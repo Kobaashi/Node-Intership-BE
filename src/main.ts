@@ -5,7 +5,7 @@ import 'reflect-metadata';
 import { ResponseInterceptor } from './shared/interceptor/response.interceptor';
 import { AllExepctionFilter } from './shared/filters/all_exepction.filter';
 import cookieParser from 'cookie-parser';
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -22,8 +22,17 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExepctionFilter());
   app.use(cookieParser());
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      exceptionFactory: (errors) => {
+        console.log(errors);
+        return new BadRequestException(errors);
+      },
+    }),
   );
+  app.useGlobalFilters(new AllExepctionFilter());
   app.enableCors({
     origin: process.env.FRONTEND,
     methods: ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'],

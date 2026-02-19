@@ -9,6 +9,7 @@ import { UserService } from '../user/user.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { Role } from 'src/shared/enum/role.enum';
 
 @Injectable()
 export class CompanyService {
@@ -40,7 +41,11 @@ export class CompanyService {
     return company;
   }
 
-  async getCompany(userId: string, page = 1, limit = 5): Promise<PaginationResult<Company>> {
+  async getCompany(
+    userId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginationResult<Company>> {
     this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
 
     try {
@@ -52,6 +57,23 @@ export class CompanyService {
       this.logger.error(`Error fetching users: ${error.message}`);
       throw new BadRequestException('Cannot fetch users');
     }
+  }
+
+  async getCompanyByName(userId: string, name: string) {
+    const company = await this.compatyRepository.findOne({
+      where: [
+        { name, visible: 'visible' },
+        { name, visible: 'hidden', owner: { id: userId } },
+      ],
+      relations: ['owner'],
+    });
+
+    if (!company) {
+      this.logger.error('Cannot find company');
+      throw new NotFoundException('Cannot find company');
+    }
+
+    return company;
   }
 
   async createCompany(companyDto: CompanyDto, user: UserFromJwt): Promise<CompanyResponse> {
@@ -76,7 +98,7 @@ export class CompanyService {
     const savedComapnyOwner = this.companyUserRepository.create({
       user: dbUser,
       company: savedCompany,
-      role: 'OWNER',
+      role: Role.OWNER,
     });
 
     await this.companyUserRepository.save(savedComapnyOwner);

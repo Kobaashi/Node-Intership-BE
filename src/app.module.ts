@@ -3,14 +3,15 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './db/database.module';
-import { DatabaseService } from './db/database.service';
 import { UserModule } from './app/user/user.module';
-import { PaginationService } from './shared/service/pagination/pagination.service';
 import { ResponsesService } from './shared/service/responses/responses.service';
-import { AuthController } from './app/auth/auth.controller';
-import { AuthService } from './app/auth/auth.service';
 import { AuthModule } from './app/auth/auth.module';
 import { CompanyModule } from './app/company/company.module';
+import { InvitationModule } from './app/company/company_actions/invitation/invitation.module';
+import { RequestModule } from './app/company/company_actions/request/request.module';
+import { CompanyUserModule } from './app/company/company_actions/company_user/company_user.module';
+import { UserInvitationModule } from './app/user/actions/user_invitation/user_invitation.module';
+import { UserRequestModule } from './app/user/actions/user_request/user_request.module';
 
 @Module({
   imports: [
@@ -21,8 +22,13 @@ import { CompanyModule } from './app/company/company.module';
     UserModule,
     AuthModule,
     CompanyModule,
+    InvitationModule,
+    RequestModule,
+    CompanyUserModule,
+    UserInvitationModule,
+    UserRequestModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, ResponsesService],
 })
 export class AppModule {}

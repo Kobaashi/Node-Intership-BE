@@ -1,16 +1,17 @@
-import { Column, Entity, ManyToOne, PrimaryColumn } from 'typeorm';
+import { Column, Entity, ManyToOne } from 'typeorm';
 import { User } from './user.entity';
 import { Company } from './company.entity';
 import { Base } from './base.entity';
+import { Role } from 'src/shared/enum/role.enum';
 
 @Entity()
 export class CompanyUser extends Base {
-  @ManyToOne(() => User, (user) => user.companyLinks)
+  @ManyToOne(() => User, (user) => user.companyUsers)
   user: User;
 
-  @ManyToOne(() => Company, (company) => company.userLinks)
+  @ManyToOne(() => Company, (company) => company.companyUsers)
   company: Company;
 
-  @Column({ type: 'enum', enum: ['OWNER', 'ADMIN', 'MEMBER'], default: 'MEMBER' })
-  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+  @Column({ type: 'text', default: Role.MEMBER })
+  role: Role;
 }

@@ -17,8 +17,8 @@ export class User extends Base {
   @Column({ nullable: true })
   passwordHash: string;
 
-  @OneToMany(() => CompanyUser, (companyUser) => companyUser.user)
-  companyLinks: CompanyUser[];
+  @OneToMany(() => CompanyUser, (cu) => cu.user)
+  companyUsers: CompanyUser[];
 
   @OneToMany(() => UserSession, (session) => session.user)
   sessions: UserSession[];

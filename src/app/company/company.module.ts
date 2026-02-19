@@ -11,5 +11,6 @@ import { PaginationService } from 'src/shared/service/pagination/pagination.serv
   imports: [TypeOrmModule.forFeature([Company, CompanyUser]), UserModule],
   providers: [CompanyService, PaginationService],
   controllers: [CompanyController],
+  exports: [CompanyService],
 })
 export class CompanyModule {}
