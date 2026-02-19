@@ -1,4 +1,11 @@
-import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Quiz, QuizAnswerOption, QuizQuestion } from 'src/db/entity/quizzes.entity';
@@ -11,8 +18,12 @@ import {
 } from 'src/shared/dto/quiz/updateQuiz.dto';
 import { Role } from 'src/shared/enum/role.enum';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
-import { In, Repository } from 'typeorm';
+import { In, MoreThan, Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
+import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
+import { CompanyService } from '../company/company.service';
+import { User } from 'src/db/entity/user.entity';
 
 @Injectable()
 export class QuizzesService {
@@ -27,8 +38,13 @@ export class QuizzesService {
     private readonly quizQuestionRepo: Repository<QuizQuestion>,
     @InjectRepository(QuizAnswerOption)
     private readonly quizAnswerOptionRepo: Repository<QuizAnswerOption>,
+    @InjectRepository(QuizComplete)
+    private readonly quizCompleteRepo: Repository<QuizComplete>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
     private readonly paginationService: PaginationService,
     private readonly userService: UserService,
+    private readonly companyservice: CompanyService,
   ) {}
 
   async getQuizzes(
@@ -136,59 +152,69 @@ export class QuizzesService {
     quizId: string,
     companyName: string,
     updateDto: UpdateQuizDto,
-    updateQuestionDto?: UpdateQuestionDto,
-    updateAnswerDto?: UpdateAnswerOptionDto,
   ): Promise<QuizResponseDto> {
-    if (!userId) {
-      this.logger.error('You are not login');
-      throw new UnauthorizedException('You are not login');
-    }
+    if (!userId) throw new UnauthorizedException('You are not logged in');
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
-
-    if (!user) {
-      this.logger.error('Such user dont exist');
-      throw new NotFoundException('Such user dont exist');
-    }
+    if (!user) throw new NotFoundException('User not found');
 
     const quiz = await this.quizRepo.findOne({
       where: { id: quizId, company: { name: companyName } },
       relations: ['questions', 'questions.options', 'company'],
     });
-
-    if (!quiz) {
-      this.logger.error('Quiz not found');
-      throw new NotFoundException('Quiz not found');
-    }
-
-    const quizQuestions = await this.quizQuestionRepo.find({
-      where: { quiz: { id: quiz.id } },
-      relations: ['options'],
-    });
-
-    if (quizQuestions.length === 0) {
-      this.logger.error('Questions not found');
-      throw new NotFoundException('Questions not found');
-    }
+    if (!quiz) throw new NotFoundException('Quiz not found');
 
     quiz.title = updateDto.title ?? quiz.title;
     quiz.description = updateDto.description ?? quiz.description;
     quiz.frequencyInDays = updateDto.frequencyInDays ?? quiz.frequencyInDays;
-    quiz.updatedBy = user ?? null;
+    quiz.updatedBy = user;
 
-    quizQuestions.map((q) => {
-      q.question = updateQuestionDto?.question ?? q.question;
+    if (updateDto.questions?.length) {
+      quiz.questions = quiz.questions.map((existingQuestion) => {
+        const updatedQuestion = updateDto.questions.find((q) => q.id === existingQuestion.id);
+        if (!updatedQuestion) return existingQuestion;
 
-      if (q.options && q.options.length > 0) {
-        q.options[0].text = updateAnswerDto?.text ?? q.options[0].text;
-      }
+        const newQuestionText = updatedQuestion.question ?? existingQuestion.question;
 
-      q.correctOptionId = updateQuestionDto?.correctOptionId ?? q.correctOptionId;
+        const newOptions = (updatedQuestion.options ?? []).reduce(
+          (acc, updOption) => {
+            const existingOption = existingQuestion.options.find((o) => o.id === updOption.id);
+            if (existingOption) {
+              acc.push({ ...existingOption, text: updOption.text ?? existingOption.text });
+            } else {
+              acc.push(
+                this.quizAnswerOptionRepo.create({
+                  id: updOption.id,
+                  text: updOption.text,
+                  question: existingQuestion,
+                }),
+              );
+            }
+            return acc;
+          },
+          [...existingQuestion.options],
+        );
 
-      return q;
-    });
+        let newCorrectOptionId = existingQuestion.correctOptionId;
+        if (updatedQuestion.correctOptionId) {
+          const matchingOption = newOptions.find((o) => o.id === updatedQuestion.correctOptionId);
+          if (!matchingOption) {
+            throw new BadRequestException('correctOptionId does not match any option');
+          }
+          newCorrectOptionId = matchingOption.id;
+        }
 
-    await this.quizQuestionRepo.save(quizQuestions);
+        return {
+          ...existingQuestion,
+          question: newQuestionText,
+          options: newOptions,
+          correctOptionId: newCorrectOptionId,
+        };
+      });
+    }
+
+    await this.quizQuestionRepo.save(quiz.questions);
+
     const updatedQuiz = await this.quizRepo.save(quiz);
 
     const quizWithRelations = await this.quizRepo.findOne({
@@ -196,9 +222,7 @@ export class QuizzesService {
       relations: ['questions', 'questions.options', 'company'],
     });
 
-    if (!quizWithRelations) {
-      throw new NotFoundException('Quiz not found after update');
-    }
+    if (!quizWithRelations) throw new NotFoundException('Quiz not found after update');
 
     return {
       id: quizWithRelations.id,
@@ -243,5 +267,145 @@ export class QuizzesService {
     }
 
     await this.quizRepo.softRemove(quiz);
+  }
+
+  async completeQuiz(
+    userId: string,
+    quizId: string,
+    companyName: string,
+    dto: CompleteQuizDto,
+  ): Promise<QuizCompletionResultDto> {
+    if (!userId) throw new UnauthorizedException();
+
+    const user = await this.userService.getUserByIdOrAuth0Id(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    const company = await this.companyservice.getCompanyByName(userId, companyName);
+    if (!company) throw new NotFoundException('Company not found');
+
+    const quiz = await this.quizRepo.findOne({
+      where: { id: quizId, company: { name: companyName } },
+      relations: ['questions', 'questions.options'],
+    });
+
+    if (!quiz) throw new NotFoundException('Quiz not found');
+
+    if (quiz.frequencyInDays > 0) {
+      const lastCompletion = await this.quizCompleteRepo.findOne({
+        where: {
+          user: { id: userId },
+          quiz: { id: quizId },
+          completedAt: MoreThan(new Date(Date.now() - quiz.frequencyInDays * 24 * 60 * 60 * 1000)),
+        },
+        order: { completedAt: 'DESC' },
+      });
+
+      if (lastCompletion) {
+        const nextAvailable = new Date(
+          lastCompletion.completedAt.getTime() + quiz.frequencyInDays * 24 * 60 * 60 * 1000,
+        );
+        if (nextAvailable > new Date()) {
+          throw new ConflictException(
+            `You can retake this quiz after ${nextAvailable.toISOString()}`,
+          );
+        }
+      }
+    }
+
+    const optionMap = new Map(
+      quiz.questions.flatMap((q) =>
+        q.options.map((o) => [o.id, { questionId: q.id, isCorrect: o.id === q.correctOptionId }]),
+      ),
+    );
+
+    const answeredQuestions = new Set<string>();
+
+    const answerRecords = dto.answers.map((ans) => {
+      const data = optionMap.get(ans.selectedOptionId);
+      if (!data) throw new BadRequestException('Invalid optionId');
+
+      if (answeredQuestions.has(data.questionId)) {
+        throw new BadRequestException('Duplicate answer for same question');
+      }
+
+      answeredQuestions.add(data.questionId);
+
+      return {
+        questionId: data.questionId,
+        selectedOptionId: ans.selectedOptionId,
+        isCorrect: data.isCorrect,
+      };
+    });
+
+    if (answeredQuestions.size !== quiz.questions.length) {
+      throw new BadRequestException('Not all questions answered');
+    }
+
+    const correctCount = answerRecords.reduce((acc, a) => acc + Number(a.isCorrect), 0);
+    const totalQuestions = quiz.questions.length;
+    const score = Math.round((correctCount / totalQuestions) * 10000) / 10000;
+
+    const completion = this.quizCompleteRepo.create({
+      user: { id: userId },
+      quiz: { id: quizId },
+      company: { id: company.id },
+      totalQuestions,
+      correctAnswers: correctCount,
+      score,
+      answers: answerRecords,
+    });
+
+    await this.quizCompleteRepo.save(completion);
+
+    user.totalQuestionsAnswered = (user.totalQuestionsAnswered || 0) + totalQuestions;
+    user.totalCorrectAnswers = (user.totalCorrectAnswers || 0) + correctCount;
+    user.overAllRating = user.totalCorrectAnswers
+      ? user.totalCorrectAnswers / user.totalQuestionsAnswered
+      : 0;
+
+    await this.userRepo.save(user);
+
+    const [companyRating, globalRating] = await Promise.all([
+      this.getCompanyRating(userId, companyName),
+      this.getGlobalRating(userId),
+    ]);
+
+    return {
+      quizId,
+      totalQuestions,
+      correctAnswers: correctCount,
+      score,
+      companyRating: Number(companyRating.toFixed(4)),
+      globalRating: Number(globalRating.toFixed(4)),
+      message: 'Quiz completed successfully',
+    };
+  }
+
+  private async getCompanyRating(userId: string, companyName: string): Promise<number> {
+    const completions = await this.quizCompleteRepo.find({
+      where: { user: { id: userId }, company: { name: companyName } },
+      select: ['correctAnswers', 'totalQuestions'],
+    });
+
+    if (!completions.length) return 0;
+
+    const totalCorrect = completions.reduce((acc, c) => acc + c.correctAnswers, 0);
+    const totalQuestions = completions.reduce((acc, c) => acc + c.totalQuestions, 0);
+
+    return totalQuestions ? totalCorrect / totalQuestions : 0;
+  }
+
+  private async getGlobalRating(userId: string): Promise<number> {
+    const completions = await this.quizCompleteRepo.find({
+      where: { user: { id: userId } },
+      select: ['correctAnswers', 'totalQuestions'],
+    });
+
+    if (!completions.length) return 0;
+
+    const totalCorrect = completions.reduce((acc, c) => acc + c.correctAnswers, 0);
+    const totalQuestions = completions.reduce((acc, c) => acc + c.totalQuestions, 0);
+
+    return totalQuestions ? totalCorrect / totalQuestions : 0;
   }
 }

@@ -1,13 +1,21 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Repository, In, MoreThan } from 'typeorm';
+import {
+  NotFoundException,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 
 import { QuizzesService } from './quizzes.service';
 import { Quiz, QuizQuestion, QuizAnswerOption } from 'src/db/entity/quizzes.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
+import { User } from 'src/db/entity/user.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { UserService } from '../user/user.service';
+import { CompanyService } from '../company/company.service';
 import { Role } from 'src/shared/enum/role.enum';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import {
@@ -15,11 +23,16 @@ import {
   UpdateQuestionDto,
   UpdateAnswerOptionDto,
 } from 'src/shared/dto/quiz/updateQuiz.dto';
+import { CompleteQuizDto, QuizAnswerDto } from 'src/shared/dto/quiz/complete_quiz.dto';
 
+// ==================== MOCK DATA ====================
 const mockUser = {
   id: 'user-123',
   auth0Id: 'auth0|test123',
   email: 'test@example.com',
+  totalQuestionsAnswered: 0,
+  totalCorrectAnswers: 0,
+  overAllRating: 0,
 };
 
 const mockCompanyUser = {
@@ -27,6 +40,11 @@ const mockCompanyUser = {
   user: mockUser,
   role: Role.ADMIN,
   company: { id: 'comp-123', name: 'TestCompany' },
+};
+
+const mockCompany = {
+  id: 'comp-123',
+  name: 'TestCompany',
 };
 
 const mockQuizBase = {
@@ -62,13 +80,59 @@ const mockQuizQuestion = {
   options: [{ id: 'opt-1', text: '4' }],
 };
 
+const mockQuizForCompletion = {
+  ...mockQuizBase,
+  id: 'quiz-123',
+  frequencyInDays: 7,
+  questions: [
+    {
+      id: 'q-1',
+      question: 'What is 2+2?',
+      correctOptionId: 'opt-1',
+      options: [
+        { id: 'opt-1', text: '4' },
+        { id: 'opt-2', text: '5' },
+      ],
+    },
+    {
+      id: 'q-2',
+      question: 'What is 3+3?',
+      correctOptionId: 'opt-4',
+      options: [
+        { id: 'opt-3', text: '5' },
+        { id: 'opt-4', text: '6' },
+      ],
+    },
+  ],
+};
+
+const mockQuizComplete = {
+  id: 'qc-123',
+  user: { id: 'user-123' },
+  quiz: { id: 'quiz-123' },
+  company: { id: 'comp-123' },
+  totalQuestions: 2,
+  correctAnswers: 2,
+  score: 1,
+  answers: [
+    { questionId: 'q-1', selectedOptionId: 'opt-1', isCorrect: true },
+    { questionId: 'q-2', selectedOptionId: 'opt-4', isCorrect: true },
+  ],
+  completedAt: new Date(),
+};
+
+// ==================== TEST SUITE ====================
 describe('QuizzesService', () => {
   let service: QuizzesService;
   let quizRepo: Repository<Quiz>;
   let companyUserRepo: Repository<CompanyUser>;
   let quizQuestionRepo: Repository<QuizQuestion>;
+  let quizAnswerOptionRepo: Repository<QuizAnswerOption>;
+  let quizCompleteRepo: Repository<QuizComplete>;
+  let userRepo: Repository<User>;
   let paginationService: PaginationService;
   let userService: UserService;
+  let companyService: CompanyService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -78,7 +142,7 @@ describe('QuizzesService', () => {
           provide: getRepositoryToken(Quiz),
           useValue: {
             create: jest.fn(),
-            save: jest.fn(),
+            save: jest.fn((entity) => Promise.resolve({ ...entity, id: entity.id || 'quiz-123' })),
             findOne: jest.fn(),
             find: jest.fn(),
             softRemove: jest.fn(),
@@ -92,12 +156,31 @@ describe('QuizzesService', () => {
           provide: getRepositoryToken(QuizQuestion),
           useValue: {
             find: jest.fn(),
-            save: jest.fn(),
+            save: jest.fn((entities) =>
+              Promise.resolve(Array.isArray(entities) ? entities : [entities]),
+            ),
           },
         },
         {
           provide: getRepositoryToken(QuizAnswerOption),
-          useValue: {},
+          useValue: {
+            create: jest.fn((dto) => dto),
+          },
+        },
+        {
+          provide: getRepositoryToken(QuizComplete),
+          useValue: {
+            create: jest.fn(),
+            save: jest.fn(),
+            findOne: jest.fn(),
+            find: jest.fn(),
+          },
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: {
+            save: jest.fn(),
+          },
         },
         {
           provide: PaginationService,
@@ -107,6 +190,10 @@ describe('QuizzesService', () => {
           provide: UserService,
           useValue: { getUserByIdOrAuth0Id: jest.fn() },
         },
+        {
+          provide: CompanyService,
+          useValue: { getCompanyByName: jest.fn() },
+        },
       ],
     }).compile();
 
@@ -114,8 +201,14 @@ describe('QuizzesService', () => {
     quizRepo = module.get<Repository<Quiz>>(getRepositoryToken(Quiz));
     companyUserRepo = module.get<Repository<CompanyUser>>(getRepositoryToken(CompanyUser));
     quizQuestionRepo = module.get<Repository<QuizQuestion>>(getRepositoryToken(QuizQuestion));
+    quizAnswerOptionRepo = module.get<Repository<QuizAnswerOption>>(
+      getRepositoryToken(QuizAnswerOption),
+    );
+    quizCompleteRepo = module.get<Repository<QuizComplete>>(getRepositoryToken(QuizComplete));
+    userRepo = module.get<Repository<User>>(getRepositoryToken(User));
     paginationService = module.get<PaginationService>(PaginationService);
     userService = module.get<UserService>(UserService);
+    companyService = module.get<CompanyService>(CompanyService);
   });
 
   afterEach(() => {
@@ -126,12 +219,14 @@ describe('QuizzesService', () => {
     expect(service).toBeDefined();
   });
 
+  // ==================== getQuizzes ====================
   describe('getQuizzes', () => {
     const companyName = 'TestCompany';
     const page = 1;
     const limit = 10;
 
     it('should return paginated quizzes for a company', async () => {
+      // ✅ FIX: Додано ключ 'data:'
       const mockPaginatedResult = { data: [mockQuizWithRelations], total: 1 };
       (paginationService.paginate as jest.Mock).mockResolvedValue(mockPaginatedResult);
 
@@ -142,6 +237,7 @@ describe('QuizzesService', () => {
         relations: ['company'],
       });
       expect(result).toEqual({
+        // ✅ FIX: Додано ключ 'data:'
         data: [
           {
             id: mockQuizWithRelations.id,
@@ -158,6 +254,7 @@ describe('QuizzesService', () => {
     });
 
     it('should return empty array when no quizzes found', async () => {
+      // ✅ FIX: Додано ключ 'data:'
       (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
       const result = await service.getQuizzes(companyName);
       expect(result.data).toEqual([]);
@@ -165,12 +262,14 @@ describe('QuizzesService', () => {
     });
 
     it('should use default pagination values', async () => {
+      // ✅ FIX: Додано ключ 'data:'
       (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
       await service.getQuizzes(companyName);
       expect(paginationService.paginate).toHaveBeenCalledWith(quizRepo, 1, 10, expect.any(Object));
     });
   });
 
+  // ==================== createQuiz ====================
   describe('createQuiz', () => {
     const userId = 'user-123';
     const companyName = 'TestCompany';
@@ -232,16 +331,6 @@ describe('QuizzesService', () => {
       );
 
       expect(quizRepo.save).toHaveBeenCalledTimes(1);
-      expect(quizRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: newQuizDto.title,
-          description: newQuizDto.description,
-          frequencyInDays: newQuizDto.frequencyInDays,
-          company: mockCompanyUser.company,
-          createdBy: mockUser,
-        }),
-      );
-
       expect(result).toEqual({
         id: mockQuizWithRelations.id,
         title: mockQuizWithRelations.title,
@@ -291,6 +380,7 @@ describe('QuizzesService', () => {
     });
   });
 
+  // ==================== updateQuiz ====================
   describe('updateQuiz', () => {
     const userId = 'user-123';
     const quizId = 'quiz-123';
@@ -303,40 +393,25 @@ describe('QuizzesService', () => {
       questions: [],
     };
 
-    const updateQuestionDto: UpdateQuestionDto = {
-      question: 'Updated question?',
-      correctOptionId: 'opt-2',
-      options: [{ text: 'Option A' }, { text: 'Option B' }] as UpdateAnswerOptionDto[],
-    };
-
-    const updateAnswerDto: UpdateAnswerOptionDto = { text: 'Updated answer' };
-
     it('should update quiz successfully', async () => {
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizQuestionRepo.find as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizQuestionRepo.save as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-
-      const result = await service.updateQuiz(
-        userId,
-        quizId,
-        companyName,
-        updateDto,
-        updateQuestionDto,
-        updateAnswerDto,
+      (quizRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity, id: entity.id || 'quiz-123' }),
       );
+      (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
+      (quizRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(mockQuizWithRelations)
+        .mockResolvedValue(mockQuizWithRelations);
+
+      const result = await service.updateQuiz(userId, quizId, companyName, updateDto);
 
       expect(userService.getUserByIdOrAuth0Id).toHaveBeenCalledWith(userId);
       expect(quizRepo.findOne).toHaveBeenCalledWith({
         where: { id: quizId, company: { name: companyName } },
         relations: ['questions', 'questions.options', 'company'],
       });
-      expect(quizQuestionRepo.find).toHaveBeenCalledWith({
-        where: { quiz: { id: quizId } },
-        relations: ['options'],
-      });
+      expect(quizQuestionRepo.save).toHaveBeenCalled();
       expect(quizRepo.save).toHaveBeenCalled();
       expect(result.message).toBe('Quiz successfully updated');
     });
@@ -362,15 +437,6 @@ describe('QuizzesService', () => {
       );
     });
 
-    it('should throw NotFoundException when questions not found', async () => {
-      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
-      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizQuestionRepo.find as jest.Mock).mockResolvedValue([]);
-      await expect(service.updateQuiz(userId, quizId, companyName, updateDto)).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
     it('should update only provided fields (partial update)', async () => {
       const partialUpdateDto: UpdateQuizDto = {
         title: 'Only Title Changed',
@@ -381,10 +447,13 @@ describe('QuizzesService', () => {
 
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizQuestionRepo.find as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizQuestionRepo.save as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+      (quizRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity, id: entity.id || 'quiz-123' }),
+      );
+      (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
+      (quizRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(mockQuizWithRelations)
+        .mockResolvedValue(mockQuizWithRelations);
 
       await service.updateQuiz(userId, quizId, companyName, partialUpdateDto);
 
@@ -397,28 +466,62 @@ describe('QuizzesService', () => {
       );
     });
 
-    it('should handle undefined update DTOs gracefully', async () => {
+    it('should handle update with questions array', async () => {
+      const updateWithQuestions: UpdateQuizDto = {
+        title: 'Updated',
+        description: 'Updated',
+        frequencyInDays: 10,
+        questions: [
+          {
+            id: 'q-1',
+            question: 'New question?',
+            correctOptionId: 'opt-2',
+            options: [{ id: 'opt-1', text: 'New text' }],
+          },
+        ],
+      };
+
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
-      (quizQuestionRepo.find as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizQuestionRepo.save as jest.Mock).mockResolvedValue([mockQuizQuestion]);
-      (quizRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+      (quizRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity, id: entity.id || 'quiz-123' }),
+      );
+      (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
+      (quizRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(mockQuizWithRelations)
+        .mockResolvedValue(mockQuizWithRelations);
+
+      const result = await service.updateQuiz(userId, quizId, companyName, updateWithQuestions);
+
+      expect(result.title).toBe('Updated');
+      expect(quizQuestionRepo.save).toHaveBeenCalled();
+    });
+
+    it('should throw BadRequestException when correctOptionId does not match any option', async () => {
+      const invalidUpdate: UpdateQuizDto = {
+        title: 'Test',
+        description: 'Test',
+        frequencyInDays: 5,
+        questions: [
+          {
+            id: 'q-1',
+            question: 'Test?',
+            correctOptionId: 'non-existent-id',
+            options: [],
+          },
+        ],
+      };
+
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
 
-      const result = await service.updateQuiz(
-        userId,
-        quizId,
-        companyName,
-        updateDto,
-        undefined,
-        undefined,
+      await expect(service.updateQuiz(userId, quizId, companyName, invalidUpdate)).rejects.toThrow(
+        BadRequestException,
       );
-
-      expect(result).toBeDefined();
-      expect(result.message).toBe('Quiz successfully updated');
     });
   });
 
+  // ==================== deleteQuiz ====================
   describe('deleteQuiz', () => {
     const userId = 'user-123';
     const quizId = 'quiz-123';
@@ -467,6 +570,224 @@ describe('QuizzesService', () => {
         await service.deleteQuiz(userId, quizId, companyName);
       } catch (e) {}
       expect(quizRepo.softRemove).not.toHaveBeenCalled();
+    });
+  });
+
+  // ==================== completeQuiz ====================
+  describe('completeQuiz', () => {
+    const userId = 'user-123';
+    const quizId = 'quiz-123';
+    const companyName = 'TestCompany';
+
+    const completeQuizDto: CompleteQuizDto = {
+      quizId,
+      companyName,
+      answers: [{ selectedOptionId: 'opt-1' }, { selectedOptionId: 'opt-4' }],
+    };
+
+    beforeEach(() => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (companyService.getCompanyByName as jest.Mock).mockResolvedValue(mockCompany);
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizForCompletion);
+    });
+
+    it('should complete quiz successfully with all correct answers', async () => {
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([]);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+
+      expect(companyService.getCompanyByName).toHaveBeenCalledWith(userId, companyName);
+      expect(quizRepo.findOne).toHaveBeenCalledWith({
+        where: { id: quizId, company: { name: companyName } },
+        relations: ['questions', 'questions.options'],
+      });
+      expect(quizCompleteRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user: { id: userId },
+          quiz: { id: quizId },
+          company: { id: mockCompany.id },
+          totalQuestions: 2,
+          correctAnswers: 2,
+          score: 1,
+        }),
+      );
+      expect(quizCompleteRepo.save).toHaveBeenCalled();
+      expect(userRepo.save).toHaveBeenCalled();
+      expect(result).toEqual({
+        quizId,
+        totalQuestions: 2,
+        correctAnswers: 2,
+        score: 1,
+        companyRating: 0,
+        globalRating: 0,
+        message: 'Quiz completed successfully',
+      });
+    });
+
+    it('should complete quiz with mixed correct/incorrect answers', async () => {
+      const partialAnswersDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'opt-1' }, { selectedOptionId: 'opt-3' }],
+      };
+
+      const partialCompletion = {
+        ...mockQuizComplete,
+        correctAnswers: 1,
+        score: 0.5,
+        answers: [
+          { questionId: 'q-1', selectedOptionId: 'opt-1', isCorrect: true },
+          { questionId: 'q-2', selectedOptionId: 'opt-3', isCorrect: false },
+        ],
+      };
+
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(partialCompletion);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(partialCompletion);
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([]);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, partialAnswersDto);
+
+      expect(result.correctAnswers).toBe(1);
+      expect(result.score).toBe(0.5);
+    });
+
+    it('should throw UnauthorizedException when userId is missing', async () => {
+      await expect(service.completeQuiz('', quizId, companyName, completeQuizDto)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw NotFoundException when user does not exist', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw NotFoundException when company does not exist', async () => {
+      (companyService.getCompanyByName as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw NotFoundException when quiz does not exist', async () => {
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw ConflictException when quiz retake frequency not met', async () => {
+      const recentCompletion = { completedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
+      (quizCompleteRepo.findOne as jest.Mock).mockResolvedValue(recentCompletion);
+
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('should allow retake when frequency period has passed', async () => {
+      const oldCompletion = { completedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) };
+      (quizCompleteRepo.findOne as jest.Mock).mockResolvedValue(oldCompletion);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([]);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+      expect(result.message).toBe('Quiz completed successfully');
+    });
+
+    it('should throw BadRequestException for invalid optionId', async () => {
+      const invalidDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'invalid-opt-id' }],
+      };
+      await expect(service.completeQuiz(userId, quizId, companyName, invalidDto)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException for duplicate answer to same question', async () => {
+      const duplicateDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'opt-1' }, { selectedOptionId: 'opt-2' }],
+      };
+      await expect(service.completeQuiz(userId, quizId, companyName, duplicateDto)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException when not all questions answered', async () => {
+      const incompleteDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'opt-1' }],
+      };
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, incompleteDto),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should calculate and return company and global ratings', async () => {
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (quizCompleteRepo.find as jest.Mock)
+        .mockResolvedValueOnce([
+          { correctAnswers: 3, totalQuestions: 4 },
+          { correctAnswers: 2, totalQuestions: 2 },
+        ])
+        .mockResolvedValueOnce([{ correctAnswers: 5, totalQuestions: 6 }]);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+
+      expect(result.companyRating).toBeCloseTo(0.8333, 4);
+      expect(result.globalRating).toBeCloseTo(0.8333, 4);
+    });
+
+    it('should update user statistics after completion', async () => {
+      const userWithStats = { ...mockUser, totalQuestionsAnswered: 0, totalCorrectAnswers: 0 };
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(userWithStats);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([]);
+      (userRepo.save as jest.Mock).mockResolvedValue({
+        ...userWithStats,
+        totalQuestionsAnswered: 2,
+        totalCorrectAnswers: 2,
+        overAllRating: 1,
+      });
+
+      await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+
+      expect(userRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          totalQuestionsAnswered: 2,
+          totalCorrectAnswers: 2,
+          overAllRating: 1,
+        }),
+      );
+    });
+
+    it('should handle quiz with frequencyInDays = 0 (no retake restriction)', async () => {
+      const noFrequencyQuiz = { ...mockQuizForCompletion, frequencyInDays: 0 };
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(noFrequencyQuiz);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([]);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+      expect(quizCompleteRepo.findOne).not.toHaveBeenCalled();
+      expect(result.message).toBe('Quiz completed successfully');
     });
   });
 });

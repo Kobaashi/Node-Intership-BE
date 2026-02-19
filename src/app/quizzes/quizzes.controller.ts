@@ -9,6 +9,7 @@ import { QuizzesService } from './quizzes.service';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
 import { UpdateQuestionDto, UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
+import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
 
 @ApiTags('Quizzes')
 @Controller('quizzes')
@@ -58,5 +59,16 @@ export class QuizzesController {
     const updateQuiz = await this.quizService.updateQuiz(user.id, quizId, companyName, updateDto);
 
     return updateQuiz;
+  }
+
+  @UseGuards(Jwt_Auth0Guard)
+  @Post(':companyName/:quizId/complete')
+  async completeQuiz(
+    @CurrentUser() user: UserFromJwt,
+    @Param('quizId') quizId: string,
+    @Param('companyName') companyName: string,
+    @Body() completeDto: CompleteQuizDto,
+  ): Promise<QuizCompletionResultDto> {
+    return await this.quizService.completeQuiz(user.id, quizId, companyName, completeDto);
   }
 }
