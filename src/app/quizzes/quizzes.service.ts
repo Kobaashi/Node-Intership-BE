@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
   UnauthorizedException,
@@ -244,29 +245,25 @@ export class QuizzesService {
   }
 
   async deleteQuiz(userId: string, quizId: string, companyName: string) {
-    if (!userId) {
-      this.logger.error('You are not login');
-      throw new UnauthorizedException('You are not login');
-    }
+    if (!userId) throw new UnauthorizedException('You are not logged in');
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
-
-    if (!user) {
-      this.logger.error('Such user dont exist');
-      throw new NotFoundException('Such user dont exist');
-    }
+    if (!user) throw new NotFoundException('User not found');
 
     const quiz = await this.quizRepo.findOne({
       where: { id: quizId, company: { name: companyName } },
       relations: ['questions', 'questions.options', 'company'],
     });
+    if (!quiz) throw new NotFoundException('Quiz not found');
 
-    if (!quiz) {
-      this.logger.error('Quiz not found');
-      throw new NotFoundException('Quiz not found');
+    try {
+      await this.quizRepo.softRemove(quiz);
+    } catch (err) {
+      this.logger.error('Error deleting quiz:', err);
+      throw new InternalServerErrorException('Failed to delete quiz');
     }
 
-    await this.quizRepo.softRemove(quiz);
+    return { status: 'success', message: 'Quiz deleted' };
   }
 
   async completeQuiz(

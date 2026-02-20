@@ -12,6 +12,6 @@ export class CompanyUser extends Base {
   @ManyToOne(() => Company, (company) => company.companyUsers)
   company: Company;
 
-  @Column({ type: 'enum', enum: Role })
+  @Column({ type: 'enum', enum: Role, default: Role.MEMBER })
   role: Role;
 }
