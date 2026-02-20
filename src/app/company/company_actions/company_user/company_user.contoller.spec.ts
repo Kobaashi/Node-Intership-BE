@@ -18,18 +18,17 @@ describe('CompanyUserController', () => {
             findAll: jest.fn(),
             findOne: jest.fn(),
             create: jest.fn(),
-            // add other methods as needed
           },
         },
         {
           provide: OwnerGuard,
           useValue: {
-            canActivate: jest.fn(() => true), // always allow
+            canActivate: jest.fn(() => true),
           },
         },
         {
           provide: getRepositoryToken(CompanyUser),
-          useValue: {}, // optional if OwnerGuard needs it
+          useValue: {},
         },
       ],
     }).compile();

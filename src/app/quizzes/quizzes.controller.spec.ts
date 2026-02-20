@@ -19,7 +19,6 @@ describe('QuizzesController', () => {
       controllers: [QuizzesController],
       providers: [
         QuizzesService,
-        // ✅ Repository mocks
         {
           provide: getRepositoryToken(Quiz),
           useValue: {
@@ -45,7 +44,6 @@ describe('QuizzesController', () => {
           provide: getRepositoryToken(CompanyUser),
           useValue: { findOne: jest.fn() },
         },
-        // ✅ ДОДАНО: QuizComplete repository
         {
           provide: getRepositoryToken(QuizComplete),
           useValue: {
@@ -55,14 +53,12 @@ describe('QuizzesController', () => {
             find: jest.fn(),
           },
         },
-        // ✅ ДОДАНО: User repository (для оновлення статистики)
         {
           provide: getRepositoryToken(User),
           useValue: {
             save: jest.fn(),
           },
         },
-        // ✅ Service mocks
         {
           provide: PaginationService,
           useValue: {
@@ -78,7 +74,6 @@ describe('QuizzesController', () => {
             }),
           },
         },
-        // ✅ ДОДАНО: CompanyService mock
         {
           provide: CompanyService,
           useValue: {
