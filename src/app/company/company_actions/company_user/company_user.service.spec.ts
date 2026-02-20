@@ -45,8 +45,6 @@ describe('CompanyUserService', () => {
     expect(service).toBeDefined();
   });
 
-  // ================= CREATE =================
-
   describe('createCompanyUser', () => {
     it('should throw if company does not exist', async () => {
       companyServiceMock.getCompanyByName.mockResolvedValue(null);
@@ -93,8 +91,6 @@ describe('CompanyUserService', () => {
       expect(repoMock.save).toHaveBeenCalled();
     });
   });
-
-  // ================= UPDATE MEMBER → ADMIN =================
 
   describe('updateMemberToAdmin', () => {
     it('should throw if user does not exist', async () => {
@@ -145,8 +141,6 @@ describe('CompanyUserService', () => {
       expect(repoMock.save).toHaveBeenCalled();
     });
   });
-
-  // ================= UPDATE ADMIN → MEMBER =================
 
   describe('updateAdminToMember', () => {
     it('should demote ADMIN to MEMBER', async () => {
