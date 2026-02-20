@@ -219,7 +219,7 @@ export class QuizzesService {
     };
   }
 
-  async deleteQuiz(userId: string, quizId: string, companyName: string) {
+  async deleteQuiz(userId: string, quizId: string, companyName: string): Promise<QuizOverviewDto> {
     if (!userId) {
       this.logger.error('You are not login');
       throw new UnauthorizedException('You are not login');
@@ -243,5 +243,13 @@ export class QuizzesService {
     }
 
     await this.quizRepo.softRemove(quiz);
+
+    return {
+      id: quiz.id,
+      title: quiz.title,
+      description: quiz.description,
+      frequencyInDays: quiz.frequencyInDays,
+      companyName: quiz.company.name,
+    };
   }
 }

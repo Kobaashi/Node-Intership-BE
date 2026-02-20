@@ -17,6 +17,8 @@ import { Repository } from 'typeorm';
 import { UserService } from '../../user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { RequestDeleteMemberDto } from 'src/shared/dto/request/request_response.dto';
 
 @Injectable()
 export class UserRequestService {
@@ -31,7 +33,11 @@ export class UserRequestService {
     private readonly companyService: CompanyService,
   ) {}
 
-  async getUserRequests(userId: string, page = 1, limit = 10) {
+  async getUserRequests(
+    userId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<UserRequest>> {
     const [requests, total] = await this.userRequestRepo.findAndCount({
       relations: ['company', 'user'],
       where: { user: { id: userId } },
@@ -90,7 +96,7 @@ export class UserRequestService {
     };
   }
 
-  async cancelledRequest(userId: string, sendDto: SendDto) {
+  async cancelledRequest(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const existing = await this.userRequestRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
@@ -118,7 +124,7 @@ export class UserRequestService {
     };
   }
 
-  async leaveCompany(userId: string, sendDto: SendDto) {
+  async leaveCompany(userId: string, sendDto: SendDto): Promise<RequestDeleteMemberDto> {
     const companyUser = await this.companyUserRepo.findOne({
       relations: ['company', 'user'],
       where: {
@@ -135,6 +141,10 @@ export class UserRequestService {
     await this.companyUserRepo.softDelete(companyUser.id);
 
     this.logger.log(`User ${companyUser.user.email} left company ${companyUser.company.name}`);
-    return { message: 'You have successfully left the company' };
+    return {
+      user: companyUser.user,
+      company: companyUser.company,
+      message: 'You have successfully left the company',
+    };
   }
 }

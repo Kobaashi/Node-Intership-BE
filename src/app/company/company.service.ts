@@ -24,7 +24,7 @@ export class CompanyService {
     private readonly paginationService: PaginationService,
   ) {}
 
-  async getCompanyById(userId: string, id: string) {
+  async getCompanyById(userId: string, id: string): Promise<CompanyResponse> {
     const company = await this.compatyRepository.findOne({
       where: [
         { id, visible: 'visible' },
@@ -38,7 +38,9 @@ export class CompanyService {
       throw new NotFoundException('Cannot find company');
     }
 
-    return company;
+    return {
+      company: company,
+    };
   }
 
   async getCompany(
@@ -59,7 +61,7 @@ export class CompanyService {
     }
   }
 
-  async getCompanyByName(userId: string, name: string) {
+  async getCompanyByName(userId: string, name: string): Promise<Company> {
     const company = await this.compatyRepository.findOne({
       where: [
         { name, visible: 'visible' },
@@ -108,7 +110,7 @@ export class CompanyService {
     };
   }
 
-  async updateCompany(name: string, companyDto: CompanyDto) {
+  async updateCompany(name: string, companyDto: CompanyDto): Promise<CompanyResponse> {
     try {
       const company = await this.compatyRepository.findOne({ where: { name } });
 
@@ -120,16 +122,18 @@ export class CompanyService {
       company.name = companyDto.name ?? company.name;
       company.description = companyDto.description ?? company.description;
 
-      const updateCompany = this.compatyRepository.save(company);
+      const updateCompany = await this.compatyRepository.save(company);
       this.logger.log(`Company with name ${company.name} successfully updated`);
-      return updateCompany;
+      return {
+        company: updateCompany,
+      };
     } catch (error) {
       this.logger.error(`Error updating company with name ${name}: ${error.message}`);
       throw new BadRequestException('Cannot update Company');
     }
   }
 
-  async updateCompanyVisibility(name: string, companyDto: CompanyDto) {
+  async updateCompanyVisibility(name: string, companyDto: CompanyDto): Promise<CompanyResponse> {
     try {
       const company = await this.compatyRepository.findOne({ where: { name } });
 
@@ -140,16 +144,18 @@ export class CompanyService {
 
       company.visible = companyDto.visible ?? company.visible;
 
-      const updateCompany = this.compatyRepository.save(company);
+      const updateCompany = await this.compatyRepository.save(company);
       this.logger.log(`Company with name ${company.name} successfully updated`);
-      return updateCompany;
+      return {
+        company: updateCompany,
+      };
     } catch (error) {
       this.logger.error(`Error updating company with name ${name}: ${error.message}`);
       throw new BadRequestException('Cannot update Company');
     }
   }
 
-  async deleteCompany(name: string) {
+  async deleteCompany(name: string): Promise<CompanyResponse> {
     let dbCompany;
     try {
       dbCompany = await this.compatyRepository.findOne({ where: { name } });
@@ -165,11 +171,15 @@ export class CompanyService {
 
       if (result.affected === 0) {
         this.logger.warn(`Company with id ${dbCompany.id} not found for deletion`);
-        return false;
+        return {
+          message: 'Company not found for deletion',
+        };
       }
 
       this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
-      return dbCompany;
+      return {
+        company: dbCompany,
+      };
     } catch (error) {
       this.logger.error(`Error deleting company: ${error.message}`);
       throw new BadRequestException('Cannot delete company');

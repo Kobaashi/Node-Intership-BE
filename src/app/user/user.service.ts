@@ -112,7 +112,7 @@ export class UserService {
     }
   }
 
-  async createUserFromAuth0(profile: Auth0Profile) {
+  async createUserFromAuth0(profile: Auth0Profile): Promise<UserResponse> {
     const randomPassword = randomBytes(16).toString('hex');
     const passwordHash = await bcrypt.hash(randomPassword, UserService.BCRYPT_SALT_ROUNDS);
 
@@ -124,7 +124,17 @@ export class UserService {
       passwordHash,
     });
 
-    return this.userRepository.save(user);
+    const savedUser = await this.userRepository.save(user);
+
+    return {
+      id: savedUser.id,
+      firstName: savedUser.firstName,
+      secondName: savedUser.secondName,
+      email: savedUser.email,
+      createdAt: savedUser.createdAt,
+      updatedAt: savedUser.updatedAt,
+      deletedAt: savedUser.deletedAt,
+    };
   }
 
   async updateMe(id: string, updateData: UpdateUserDto): Promise<User> {
