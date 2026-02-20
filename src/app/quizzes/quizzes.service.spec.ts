@@ -219,14 +219,12 @@ describe('QuizzesService', () => {
     expect(service).toBeDefined();
   });
 
-  // ==================== getQuizzes ====================
   describe('getQuizzes', () => {
     const companyName = 'TestCompany';
     const page = 1;
     const limit = 10;
 
     it('should return paginated quizzes for a company', async () => {
-      // ✅ FIX: Додано ключ 'data:'
       const mockPaginatedResult = { data: [mockQuizWithRelations], total: 1 };
       (paginationService.paginate as jest.Mock).mockResolvedValue(mockPaginatedResult);
 
@@ -237,7 +235,6 @@ describe('QuizzesService', () => {
         relations: ['company'],
       });
       expect(result).toEqual({
-        // ✅ FIX: Додано ключ 'data:'
         data: [
           {
             id: mockQuizWithRelations.id,
@@ -254,7 +251,6 @@ describe('QuizzesService', () => {
     });
 
     it('should return empty array when no quizzes found', async () => {
-      // ✅ FIX: Додано ключ 'data:'
       (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
       const result = await service.getQuizzes(companyName);
       expect(result.data).toEqual([]);
@@ -262,14 +258,12 @@ describe('QuizzesService', () => {
     });
 
     it('should use default pagination values', async () => {
-      // ✅ FIX: Додано ключ 'data:'
       (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
       await service.getQuizzes(companyName);
       expect(paginationService.paginate).toHaveBeenCalledWith(quizRepo, 1, 10, expect.any(Object));
     });
   });
 
-  // ==================== createQuiz ====================
   describe('createQuiz', () => {
     const userId = 'user-123';
     const companyName = 'TestCompany';
@@ -380,7 +374,6 @@ describe('QuizzesService', () => {
     });
   });
 
-  // ==================== updateQuiz ====================
   describe('updateQuiz', () => {
     const userId = 'user-123';
     const quizId = 'quiz-123';
@@ -521,7 +514,6 @@ describe('QuizzesService', () => {
     });
   });
 
-  // ==================== deleteQuiz ====================
   describe('deleteQuiz', () => {
     const userId = 'user-123';
     const quizId = 'quiz-123';
@@ -573,7 +565,6 @@ describe('QuizzesService', () => {
     });
   });
 
-  // ==================== completeQuiz ====================
   describe('completeQuiz', () => {
     const userId = 'user-123';
     const quizId = 'quiz-123';
