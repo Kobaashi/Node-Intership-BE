@@ -6,11 +6,16 @@ import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator'
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { RequestService } from './request.service';
 import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Request to Company')
 @Controller('request')
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
 
+  @ApiOperation({ summary: 'Get all invitations sent by user' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Get()
   async getCompanyRequest(
@@ -21,6 +26,9 @@ export class RequestController {
     return await this.requestService.getCompanyRequest(user.id, page, limit);
   }
 
+  @ApiOperation({ summary: 'Accept a request sent by a user to the company' })
+  @ApiBody({ type: ActionResponseDto })
+  @ApiResponse({ status: 201, description: 'request accepted', type: ActionResponseDto })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('accepted')
   async acceptedRequest(
@@ -30,6 +38,9 @@ export class RequestController {
     return await this.requestService.acceptedRequest(user.id, sendDto);
   }
 
+  @ApiOperation({ summary: 'Decline a request sent by a user to the company' })
+  @ApiBody({ type: ActionResponseDto })
+  @ApiResponse({ status: 201, description: 'request accepted', type: ActionResponseDto })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Post('declined')
   async declinedRequest(
@@ -39,6 +50,9 @@ export class RequestController {
     return await this.requestService.declinedRequest(user.id, sendDto);
   }
 
+  @ApiOperation({ summary: 'Fire user' })
+  @ApiBody({ type: ActionResponseDto })
+  @ApiResponse({ status: 201, description: 'Fire user', type: ActionResponseDto })
   @UseGuards(Jwt_Auth0Guard, OwnerGuard)
   @Delete('delete')
   async deleteUserFromCompany(@CurrentUser() user: UserFromJwt, @Body() sendDto: SendDto) {
