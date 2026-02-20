@@ -16,7 +16,10 @@ import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator'
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { CompanyService } from './company.service';
 import { CompanyDto } from 'src/shared/dto/company/company.dto';
-import { CompanyResponse } from 'src/shared/dto/company/company_response.dto';
+import {
+  PaginatedCompanyResponse,
+  SingleCompanyResponse,
+} from 'src/shared/dto/company/company_response.dto';
 import { Company } from 'src/db/entity/company.entity';
 import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { Pagination } from 'src/shared/service/decorator/parination.decorator';
@@ -34,7 +37,7 @@ export class CompanyController {
   async getCompany(
     @Pagination() pagination: QueryPagination,
     @CurrentUser() user: UserFromJwt,
-  ): Promise<CompanyResponse> {
+  ): Promise<PaginatedCompanyResponse> {
     const result = await this.companyService.getCompany(user.id, pagination.page, pagination.limit);
 
     return {
@@ -50,11 +53,11 @@ export class CompanyController {
   async getCompanyById(
     @Param('id') id: string,
     @CurrentUser() user: UserFromJwt,
-  ): Promise<CompanyResponse> {
+  ): Promise<SingleCompanyResponse> {
     const findCompany = await this.companyService.getCompanyById(user.id, id);
 
     return {
-      company: findCompany,
+      data: findCompany.data,
       message: 'Successfully find company',
     };
   }
@@ -63,11 +66,11 @@ export class CompanyController {
   async getCompanyByName(
     @Param('name') name: string,
     @CurrentUser() user: UserFromJwt,
-  ): Promise<CompanyResponse> {
+  ): Promise<SingleCompanyResponse> {
     const findCompany = await this.companyService.getCompanyByName(user.id, name);
 
     return {
-      company: findCompany,
+      data: findCompany,
       message: 'Successfully find company',
     };
   }
@@ -76,15 +79,15 @@ export class CompanyController {
   @Post('create')
   @ApiOperation({ summary: 'Creating company' })
   @ApiBody({ type: CompanyDto })
-  @ApiResponse({ status: 201, description: 'company created', type: CompanyResponse })
+  @ApiResponse({ status: 201, description: 'company created', type: SingleCompanyResponse })
   async createCompany(
     @CurrentUser() user: UserFromJwt,
     @Body() companyDto: CompanyDto,
-  ): Promise<CompanyResponse> {
+  ): Promise<SingleCompanyResponse> {
     const savedCompany = await this.companyService.createCompany(companyDto, user);
 
     return {
-      company: savedCompany.company,
+      data: savedCompany.data,
       message: 'Company was created successfulle=y',
     };
   }
@@ -93,15 +96,15 @@ export class CompanyController {
   @Post('update/:name')
   @ApiOperation({ summary: 'Updating company' })
   @ApiBody({ type: CompanyDto })
-  @ApiResponse({ status: 201, description: 'company updating', type: CompanyResponse })
+  @ApiResponse({ status: 201, description: 'company updating', type: SingleCompanyResponse })
   async updateCompany(
     @Body() updateData: CompanyDto,
     @Param('name') name: string,
-  ): Promise<{ companies: Company; message: string }> {
+  ): Promise<SingleCompanyResponse> {
     const updatedCompany = await this.companyService.updateCompany(name, updateData);
 
     return {
-      companies: updatedCompany,
+      data: updatedCompany.data,
       message: 'Successfully updated',
     };
   }
@@ -111,11 +114,11 @@ export class CompanyController {
   async updateVisibility(
     @Body() updateData: CompanyDto,
     @Param('name') name: string,
-  ): Promise<CompanyResponse> {
+  ): Promise<SingleCompanyResponse> {
     const updatedCompany = await this.companyService.updateCompanyVisibility(name, updateData);
 
     return {
-      company: updatedCompany,
+      data: updatedCompany.data,
       message: `Successfully update visibility to ${updateData.visible}`,
     };
   }
@@ -124,12 +127,12 @@ export class CompanyController {
   @Delete('delete/:name')
   @ApiOperation({ summary: 'Deleting company' })
   @ApiBody({ type: CompanyDto })
-  @ApiResponse({ status: 201, description: 'company deleting', type: CompanyResponse })
-  async deleteCompany(@Param('name') name: string): Promise<CompanyResponse> {
+  @ApiResponse({ status: 201, description: 'company deleting', type: SingleCompanyResponse })
+  async deleteCompany(@Param('name') name: string): Promise<SingleCompanyResponse> {
     const deleteCompany = await this.companyService.deleteCompany(name);
 
     return {
-      company: [deleteCompany],
+      data: deleteCompany.data,
       message: 'Company deleted',
     };
   }

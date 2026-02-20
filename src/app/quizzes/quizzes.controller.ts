@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
@@ -63,5 +73,15 @@ export class QuizzesController {
     const updateQuiz = await this.quizService.updateQuiz(user.id, quizId, companyName, updateDto);
 
     return updateQuiz;
+  }
+
+  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @Delete('delete/:quizId/:companyName')
+  async deleteQuiz(
+    @CurrentUser() user: UserFromJwt,
+    @Param('quizId') quizId: string,
+    @Param('companyName') companyName: string,
+  ) {
+    return await this.quizService.deleteQuiz(user.id, quizId, companyName);
   }
 }
