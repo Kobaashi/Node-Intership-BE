@@ -16,6 +16,8 @@ import { UserInvitationService } from './user_invitation.service';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('invatation sent to user')
 @Controller('user-invitation')
@@ -29,10 +31,13 @@ export class UserInvitationController {
   @Get()
   async getUserInvitation(
     @CurrentUser() user: UserFromJwt,
-    @Query('page') page = 1,
-    @Query('limit') limit = 5,
+    @Pagination() pagination: QueryPagination,
   ) {
-    return await this.userInvitationService.getUserInvitation(user.id, page, limit);
+    return await this.userInvitationService.getUserInvitation(
+      user.id,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @ApiOperation({ summary: 'Accept a request sent by a company to user ' })

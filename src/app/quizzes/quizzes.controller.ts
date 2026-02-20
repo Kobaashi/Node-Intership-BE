@@ -9,6 +9,8 @@ import { QuizzesService } from './quizzes.service';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
 import { UpdateQuestionDto, UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('Quizzes')
 @Controller('quizzes')
@@ -21,10 +23,13 @@ export class QuizzesController {
   @Get('/:companyName')
   async getAllQuizzes(
     @Param('companyName') companyName: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 5,
+    @Pagination() pagination: QueryPagination,
   ) {
-    const Quizzes = await this.quizService.getQuizzes(companyName, page, limit);
+    const Quizzes = await this.quizService.getQuizzes(
+      companyName,
+      pagination.page,
+      pagination.limit,
+    );
 
     return Quizzes;
   }

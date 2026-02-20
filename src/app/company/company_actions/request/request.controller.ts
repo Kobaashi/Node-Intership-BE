@@ -7,6 +7,8 @@ import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { RequestService } from './request.service';
 import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('Request to Company')
 @Controller('request')
@@ -20,10 +22,9 @@ export class RequestController {
   @Get()
   async getCompanyRequest(
     @CurrentUser() user: UserFromJwt,
-    @Query('page') page = 1,
-    @Query('limit') limit = 5,
+    @Pagination() pagination: QueryPagination,
   ) {
-    return await this.requestService.getCompanyRequest(user.id, page, limit);
+    return await this.requestService.getCompanyRequest(user.id, pagination.page, pagination.limit);
   }
 
   @ApiOperation({ summary: 'Accept a request sent by a user to the company' })

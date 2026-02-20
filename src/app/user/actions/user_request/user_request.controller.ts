@@ -6,6 +6,8 @@ import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('Request sent to company by user')
 @Controller('user-request')
@@ -19,10 +21,13 @@ export class UserRequestController {
   @Get()
   async getUserRequest(
     @CurrentUser() user: UserFromJwt,
-    @Query('page') page = 1,
-    @Query('limit') limit = 5,
+    @Pagination() pagination: QueryPagination,
   ) {
-    return await this.userRequestService.getUserRequests(user.id, page, limit);
+    return await this.userRequestService.getUserRequests(
+      user.id,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @ApiOperation({ summary: 'Sent a request to the company' })

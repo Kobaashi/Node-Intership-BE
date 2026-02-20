@@ -19,6 +19,8 @@ import { CompanyDto } from 'src/shared/dto/company/company.dto';
 import { CompanyResponse } from 'src/shared/dto/company/company_response.dto';
 import { Company } from 'src/db/entity/company.entity';
 import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('Company')
 @Controller('company')
@@ -30,11 +32,10 @@ export class CompanyController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getCompany(
-    @Query('page') page = 1,
-    @Query('limit') limit = 5,
+    @Pagination() pagination: QueryPagination,
     @CurrentUser() user: UserFromJwt,
   ): Promise<CompanyResponse> {
-    const result = await this.companyService.getCompany(user.id, page, limit);
+    const result = await this.companyService.getCompany(user.id, pagination.page, pagination.limit);
 
     return {
       company: result.data,
