@@ -25,6 +25,7 @@ import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/co
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
+import { RatingDto } from 'src/shared/dto/rating/rating.dto';
 
 @Injectable()
 export class QuizzesService {
@@ -372,37 +373,57 @@ export class QuizzesService {
       totalQuestions,
       correctAnswers: correctCount,
       score,
-      companyRating: Number(companyRating.toFixed(4)),
-      globalRating: Number(globalRating.toFixed(4)),
+      companyRating: Number(companyRating.score.toFixed(4)),
+      globalRating: Number(globalRating.score.toFixed(4)),
       message: 'Quiz completed successfully',
     };
   }
 
-  private async getCompanyRating(userId: string, companyName: string): Promise<number> {
+  private async getCompanyRating(userId: string, companyName: string): Promise<RatingDto> {
     const completions = await this.quizCompleteRepo.find({
       where: { user: { id: userId }, company: { name: companyName } },
       select: ['correctAnswers', 'totalQuestions'],
+      relations: ['user'],
     });
 
-    if (!completions.length) return 0;
+    if (!completions.length) {
+      this.logger.warn(`No quiz completions found for user ${userId}`);
+      throw new NotFoundException('No quiz completions found for this user in the company');
+    }
 
+    const user = completions[0].user;
     const totalCorrect = completions.reduce((acc, c) => acc + c.correctAnswers, 0);
     const totalQuestions = completions.reduce((acc, c) => acc + c.totalQuestions, 0);
+    const score = totalQuestions ? totalCorrect / totalQuestions : 0;
 
-    return totalQuestions ? totalCorrect / totalQuestions : 0;
+    return {
+      user,
+      score,
+      message: 'Company rating calculated successfully',
+    };
   }
 
-  private async getGlobalRating(userId: string): Promise<number> {
+  private async getGlobalRating(userId: string): Promise<RatingDto> {
     const completions = await this.quizCompleteRepo.find({
       where: { user: { id: userId } },
       select: ['correctAnswers', 'totalQuestions'],
+      relations: ['user'],
     });
 
-    if (!completions.length) return 0;
+    if (!completions.length) {
+      this.logger.warn(`No quiz completions found for user ${userId}`);
+      throw new NotFoundException('No quiz completions found for this user in the company');
+    }
 
+    const user = completions[0].user;
     const totalCorrect = completions.reduce((acc, c) => acc + c.correctAnswers, 0);
     const totalQuestions = completions.reduce((acc, c) => acc + c.totalQuestions, 0);
+    const score = totalQuestions ? totalCorrect / totalQuestions : 0;
 
-    return totalQuestions ? totalCorrect / totalQuestions : 0;
+    return {
+      user,
+      score,
+      message: 'Global rating calculated successfully',
+    };
   }
 }
