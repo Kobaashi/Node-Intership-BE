@@ -26,6 +26,7 @@ import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
 import { RatingDto } from 'src/shared/dto/rating/rating.dto';
+import { RedisService } from 'src/shared/service/redis/redis.service';
 
 @Injectable()
 export class QuizzesService {
@@ -47,6 +48,7 @@ export class QuizzesService {
     private readonly paginationService: PaginationService,
     private readonly userService: UserService,
     private readonly companyservice: CompanyService,
+    private readonly redisService: RedisService,
   ) {}
 
   async getQuizzes(
@@ -86,7 +88,6 @@ export class QuizzesService {
     }
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
-
     if (!user) {
       this.logger.error('Such user dont exist');
       throw new NotFoundException('Such user dont exist');
@@ -112,14 +113,40 @@ export class QuizzesService {
       frequencyInDays: quizDto.frequencyInDays,
       company: companyUser.company,
       createdBy: user,
-      questions: quizDto.question.map((q) => ({
-        question: q.question,
-        correctOptionId: q.correctOptionId,
-        options: q.options.map((o) => ({ text: o })),
-      })),
     });
 
     const createdQuiz = await this.quizRepo.save(newQuiz);
+
+    for (const q of quizDto.question) {
+      const question = this.quizQuestionRepo.create({
+        question: q.question,
+        correctOptionId: '',
+        quiz: createdQuiz,
+      });
+
+      const savedQuestion = await this.quizQuestionRepo.save(question);
+
+      const createdOptions = await this.quizAnswerOptionRepo.save(
+        q.options.map((opt) =>
+          this.quizAnswerOptionRepo.create({
+            text: opt.text,
+            question: savedQuestion,
+          }),
+        ),
+      );
+
+      const correctIndex = parseInt(q.correctOptionId, 10) - 1;
+      const correctOption = createdOptions[correctIndex];
+
+      if (!correctOption) {
+        throw new BadRequestException(
+          `correctOptionId "${q.correctOptionId}" is out of range for question "${q.question}"`,
+        );
+      }
+
+      savedQuestion.correctOptionId = correctOption.id;
+      await this.quizQuestionRepo.save(savedQuestion);
+    }
 
     const quizWithRelations = await this.quizRepo.findOne({
       where: { id: createdQuiz.id },
@@ -145,7 +172,7 @@ export class QuizzesService {
           text: o.text,
         })),
       })),
-      message: 'Quiz successsfully created',
+      message: 'Quiz successfully created',
     };
   }
 
@@ -317,17 +344,13 @@ export class QuizzesService {
     );
 
     const answeredQuestions = new Set<string>();
-
     const answerRecords = dto.answers.map((ans) => {
       const data = optionMap.get(ans.selectedOptionId);
       if (!data) throw new BadRequestException('Invalid optionId');
-
       if (answeredQuestions.has(data.questionId)) {
         throw new BadRequestException('Duplicate answer for same question');
       }
-
       answeredQuestions.add(data.questionId);
-
       return {
         questionId: data.questionId,
         selectedOptionId: ans.selectedOptionId,
@@ -354,16 +377,25 @@ export class QuizzesService {
     });
 
     await this.quizCompleteRepo.save(completion);
+    const completionId = completion.id;
 
     user.totalQuestionsAnswered = (user.totalQuestionsAnswered || 0) + totalQuestions;
     user.totalCorrectAnswers = (user.totalCorrectAnswers || 0) + correctCount;
-    user.overAllRating = user.totalCorrectAnswers
+    user.overAllRating = user.totalQuestionsAnswered
       ? user.totalCorrectAnswers / user.totalQuestionsAnswered
       : 0;
-
     await this.userRepo.save(user);
 
-    const [companyRating, globalRating] = await Promise.all([
+    await this.redisService.storeQuizAnswers({
+      userId,
+      quizId,
+      completionId,
+      companyId: company.id,
+      companyName: company.name,
+      answers: answerRecords,
+    });
+
+    const [companyRatingDto, globalRatingDto] = await Promise.all([
       this.getCompanyRating(userId, companyName),
       this.getGlobalRating(userId),
     ]);
@@ -373,8 +405,8 @@ export class QuizzesService {
       totalQuestions,
       correctAnswers: correctCount,
       score,
-      companyRating: Number(companyRating.score.toFixed(4)),
-      globalRating: Number(globalRating.score.toFixed(4)),
+      companyRating: Number(companyRatingDto.score.toFixed(4)),
+      globalRating: Number(globalRatingDto.score.toFixed(4)),
       message: 'Quiz completed successfully',
     };
   }
