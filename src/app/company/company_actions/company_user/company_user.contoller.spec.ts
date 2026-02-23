@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CompanyUserController } from './company_user.controller';
 import { CompanyUserService } from './company_user.service';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 
@@ -18,18 +18,17 @@ describe('CompanyUserController', () => {
             findAll: jest.fn(),
             findOne: jest.fn(),
             create: jest.fn(),
-            // add other methods as needed
           },
         },
         {
           provide: OwnerGuard,
           useValue: {
-            canActivate: jest.fn(() => true), // always allow
+            canActivate: jest.fn(() => true),
           },
         },
         {
           provide: getRepositoryToken(CompanyUser),
-          useValue: {}, // optional if OwnerGuard needs it
+          useValue: {},
         },
       ],
     }).compile();

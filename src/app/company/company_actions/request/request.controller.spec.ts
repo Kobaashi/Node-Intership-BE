@@ -8,7 +8,7 @@ import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
 import { Status } from 'src/shared/enum/status.enum';
 import { ExecutionContext } from '@nestjs/common';
-import { OwnerGuard } from 'src/shared/service/guard/auth/owner.guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 
 describe('RequestController', () => {
   let controller: RequestController;

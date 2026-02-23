@@ -1,0 +1,87 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
+import { RoleGuard } from 'src/shared/service/guard/role.guard';
+import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
+import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
+import { QuizzesService } from './quizzes.service';
+import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
+import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
+import { UpdateQuestionDto, UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
+
+@ApiTags('Quizzes')
+@Controller('quizzes')
+export class QuizzesController {
+  constructor(private readonly quizService: QuizzesService) {}
+
+  @ApiOperation({ summary: 'Get all quizzes with pagination' })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @Get('/:companyName')
+  async getAllQuizzes(
+    @Param('companyName') companyName: string,
+    @Pagination() pagination: QueryPagination,
+  ) {
+    const Quizzes = await this.quizService.getQuizzes(
+      companyName,
+      pagination.page,
+      pagination.limit,
+    );
+
+    return Quizzes;
+  }
+
+  @ApiOperation({ summary: 'Creating quiz' })
+  @ApiBody({ type: NewQuizDto })
+  @ApiResponse({ status: 201, description: 'Quiz successsfully created', type: QuizResponseDto })
+  @UseGuards(Jwt_Auth0Guard, OwnerGuard, RoleGuard)
+  @Post('create/:companyName')
+  async createQuiz(
+    @CurrentUser() user: UserFromJwt,
+    @Param('companyName') companyName: string,
+    @Body() quizDto: NewQuizDto,
+  ): Promise<QuizResponseDto> {
+    const createdQuiz = await this.quizService.createQuiz(user.id, companyName, quizDto);
+
+    return createdQuiz;
+  }
+
+  @ApiOperation({ summary: 'Update quiz' })
+  @ApiBody({ type: UpdateQuestionDto })
+  @ApiResponse({ status: 201, description: 'Quiz successsfully updated', type: QuizResponseDto })
+  @UseGuards(Jwt_Auth0Guard, OwnerGuard, RoleGuard)
+  @Patch('update/:quizId/:companyName')
+  async updateQuiz(
+    @CurrentUser() user: UserFromJwt,
+    @Param('quizId') quizId: string,
+    @Param('companyName') companyName: string,
+    @Body() updateDto: UpdateQuizDto,
+  ): Promise<QuizResponseDto> {
+    const updateQuiz = await this.quizService.updateQuiz(user.id, quizId, companyName, updateDto);
+
+    return updateQuiz;
+  }
+
+  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @Delete('delete/:quizId/:companyName')
+  async deleteQuiz(
+    @CurrentUser() user: UserFromJwt,
+    @Param('quizId') quizId: string,
+    @Param('companyName') companyName: string,
+  ) {
+    return await this.quizService.deleteQuiz(user.id, quizId, companyName);
+  }
+}

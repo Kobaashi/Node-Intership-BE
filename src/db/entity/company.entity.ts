@@ -2,6 +2,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { Base } from './base.entity';
 import { CompanyUser } from './company_user.entity';
 import { User } from './user.entity';
+import { Quiz } from './quizzes.entity';
 
 @Entity('company')
 export class Company extends Base {
@@ -20,4 +21,7 @@ export class Company extends Base {
 
   @OneToMany(() => CompanyUser, (cu) => cu.user)
   companyUsers: CompanyUser[];
+
+  @OneToMany(() => Quiz, (quiz) => quiz.company)
+  quizzes: Quiz[];
 }
