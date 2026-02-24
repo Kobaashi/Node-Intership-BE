@@ -19,6 +19,8 @@ import { RatingController } from './app/rating/rating.controller';
 import { RatingModule } from './app/rating/rating.module';
 import { ExportDataController } from './app/export-data/export-data.controller';
 import { ExportDataModule } from './app/export-data/export-data.module';
+import { AnalyticsController } from './app/analytics/analytics.controller';
+import { AnalyticsModule } from './app/analytics/analytics.module';
 
 @Module({
   imports: [
@@ -37,8 +39,9 @@ import { ExportDataModule } from './app/export-data/export-data.module';
     QuizzesModule,
     RatingModule,
     ExportDataModule,
+    AnalyticsModule,
   ],
-  controllers: [AppController, RatingController, ExportDataController],
+  controllers: [AppController, RatingController, ExportDataController, AnalyticsController],
   providers: [AppService, ResponsesService],
 })
 export class AppModule {}
