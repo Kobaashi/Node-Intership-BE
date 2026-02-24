@@ -1,22 +1,19 @@
 import { IsNumber, IsOptional, IsString } from 'class-validator';
 import { Company } from 'src/db/entity/company.entity';
 
-export class CompanyResponse {
-  @IsOptional()
-  company?: Company | Company[];
+export class PaginatedCompanyResponse {
+  company: Company[];
+  page: number;
+  limit: number;
+  total: number;
+  message: string;
+}
 
-  @IsNumber()
-  @IsOptional()
-  page?: number;
+export class SingleCompanyResponse {
+  data?: Company;
+  message: string;
+}
 
-  @IsNumber()
-  @IsOptional()
-  limit?: number;
-
-  @IsNumber()
-  @IsOptional()
-  total?: number;
-
-  @IsString()
-  message?: string;
+export class SingleCompanyFailureResponse {
+  message: string;
 }

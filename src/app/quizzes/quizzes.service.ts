@@ -21,7 +21,11 @@ import { Role } from 'src/shared/enum/role.enum';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { In, MoreThan, Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
-import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import {
+  CompleteQuizDto,
+  QuizCompletionResultDto,
+  QuizDeleteDto,
+} from 'src/shared/dto/quiz/complete_quiz.dto';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
@@ -245,8 +249,11 @@ export class QuizzesService {
     };
   }
 
-  async deleteQuiz(userId: string, quizId: string, companyName: string) {
-    if (!userId) throw new UnauthorizedException('You are not logged in');
+  async deleteQuiz(userId: string, quizId: string, companyName: string): Promise<QuizDeleteDto> {
+    if (!userId) {
+      this.logger.error('You are not login');
+      throw new UnauthorizedException('You are not login');
+    }
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
@@ -264,7 +271,7 @@ export class QuizzesService {
       throw new InternalServerErrorException('Failed to delete quiz');
     }
 
-    return { status: 'success', message: 'Quiz deleted' };
+    return { quiz, message: 'Quiz deleted' };
   }
 
   async completeQuiz(

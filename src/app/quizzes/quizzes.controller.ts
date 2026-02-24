@@ -20,6 +20,8 @@ import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
 import { UpdateQuestionDto, UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
 import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('Quizzes')
 @Controller('quizzes')
@@ -32,10 +34,13 @@ export class QuizzesController {
   @Get('/:companyName')
   async getAllQuizzes(
     @Param('companyName') companyName: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 5,
+    @Pagination() pagination: QueryPagination,
   ) {
-    const Quizzes = await this.quizService.getQuizzes(companyName, page, limit);
+    const Quizzes = await this.quizService.getQuizzes(
+      companyName,
+      pagination.page,
+      pagination.limit,
+    );
 
     return Quizzes;
   }
@@ -69,17 +74,6 @@ export class QuizzesController {
     const updateQuiz = await this.quizService.updateQuiz(user.id, quizId, companyName, updateDto);
 
     return updateQuiz;
-  }
-
-  @UseGuards(Jwt_Auth0Guard)
-  @Post(':companyName/:quizId/complete')
-  async completeQuiz(
-    @CurrentUser() user: UserFromJwt,
-    @Param('quizId') quizId: string,
-    @Param('companyName') companyName: string,
-    @Body() completeDto: CompleteQuizDto,
-  ): Promise<QuizCompletionResultDto> {
-    return await this.quizService.completeQuiz(user.id, quizId, companyName, completeDto);
   }
 
   @UseGuards(Jwt_Auth0Guard, RoleGuard)
