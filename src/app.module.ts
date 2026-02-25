@@ -21,6 +21,8 @@ import { ExportDataController } from './app/export-data/export-data.controller';
 import { ExportDataModule } from './app/export-data/export-data.module';
 import { AnalyticsController } from './app/analytics/analytics.controller';
 import { AnalyticsModule } from './app/analytics/analytics.module';
+import { NotificationController } from './notification/notification.controller';
+import { NotificationModule } from './notification/notification.module';
 
 @Module({
   imports: [
@@ -40,8 +42,9 @@ import { AnalyticsModule } from './app/analytics/analytics.module';
     RatingModule,
     ExportDataModule,
     AnalyticsModule,
+    NotificationModule,
   ],
-  controllers: [AppController, RatingController, ExportDataController, AnalyticsController],
+  controllers: [AppController, RatingController, ExportDataController, AnalyticsController, NotificationController],
   providers: [AppService, ResponsesService],
 })
 export class AppModule {}
