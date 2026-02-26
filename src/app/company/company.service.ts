@@ -30,7 +30,7 @@ export class CompanyService {
         { id, visible: 'visible' },
         { id, visible: 'hidden', owner: { id: userId } },
       ],
-      relations: ['owner'],
+      relations: ['owner', 'companyUsers', 'companyUsers.user'],
     });
 
     if (!company) {

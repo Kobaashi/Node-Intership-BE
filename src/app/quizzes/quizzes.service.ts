@@ -27,6 +27,7 @@ import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
 import { RatingDto } from 'src/shared/dto/rating/rating.dto';
 import { RedisService } from 'src/shared/service/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class QuizzesService {
@@ -49,6 +50,7 @@ export class QuizzesService {
     private readonly userService: UserService,
     private readonly companyservice: CompanyService,
     private readonly redisService: RedisService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getQuizzes(
@@ -151,6 +153,12 @@ export class QuizzesService {
     const quizWithRelations = await this.quizRepo.findOne({
       where: { id: createdQuiz.id },
       relations: ['questions', 'questions.options', 'company'],
+    });
+
+    this.eventEmitter.emit('quiz.created', {
+      quiz: quizWithRelations,
+      companyId: quizWithRelations?.company.id,
+      createdById: userId,
     });
 
     if (!quizWithRelations) {

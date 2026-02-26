@@ -15,6 +15,7 @@ import { Status } from 'src/shared/enum/status.enum';
 import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class RequestService {
@@ -28,6 +29,7 @@ export class RequestService {
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
     private readonly companyUserService: CompanyUserService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getCompanyRequest(ownerId: string, page = 1, limit = 10) {
@@ -81,7 +83,15 @@ export class RequestService {
     }
 
     existing.status = Status.ACCEPTED;
-    const updatedInvitation = await this.userRequestRepo.save(existing);
+    const updatedRequest = await this.userRequestRepo.save(existing);
+
+    this.eventEmitter.emit('company.accept.request', {
+      userId: updatedRequest.user.id,
+      initiatorId: updatedRequest.company.owner.id,
+      referenceId: updatedRequest.id,
+      companyName: updatedRequest.company.name,
+      text: `Company ${updatedRequest.company.name} accept your request`,
+    });
 
     const newMember = await this.companyUserService.createCompanyUser(
       existing.user.id,
@@ -89,9 +99,11 @@ export class RequestService {
     );
 
     return {
+      userId: existing.user.id,
+      request: updatedRequest,
       userEmail: newMember.user.email,
-      companyName: updatedInvitation.company.name,
-      status: updatedInvitation.status,
+      companyName: updatedRequest.company.name,
+      status: updatedRequest.status,
       newMemberEmail: newMember.user.email,
       newMemberRole: newMember.role,
     };
@@ -125,16 +137,25 @@ export class RequestService {
     }
 
     existing.status = Status.DECLINED;
-    const updatedInvitation = await this.userRequestRepo.save(existing);
+    const updatedRequest = await this.userRequestRepo.save(existing);
+
+    this.eventEmitter.emit('company.decline.request', {
+      userId: updatedRequest.user.id,
+      initiatorId: updatedRequest.company.owner.id,
+      referenceId: updatedRequest.id,
+      companyName: updatedRequest.company.name,
+      text: `Company ${updatedRequest.company.name} decline your request`,
+    });
 
     return {
+      userId: existing.user.id,
       userEmail: sendDto.userEmail,
-      companyName: updatedInvitation.company.name,
-      status: updatedInvitation.status,
+      companyName: updatedRequest.company.name,
+      status: updatedRequest.status,
     };
   }
 
-  async deleteUserFromCompany(ownerId: string, sendDto: SendDto) {
+  async deleteUserFromCompany(ownerId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const company = await this.companyRepo.findOne({
       relations: ['owner'],
       where: {
@@ -161,7 +182,6 @@ export class RequestService {
       throw new NotFoundException('User not found in this company');
     }
 
-    // Перед видаленням переконаємося, що entity валідна
     if (!companyUser.id) {
       this.logger.error('Invalid companyUser entity');
       throw new InternalServerErrorException('Invalid entity');
@@ -169,7 +189,22 @@ export class RequestService {
 
     await this.companyUserRepo.softDelete(companyUser.id);
 
+    this.eventEmitter.emit('fire.user', {
+      userId: companyUser.user.id,
+      initiatorId: company.owner.id,
+      referenceId: company.id,
+      companyName: company.name,
+      text: `You fire from company ${company.name}`,
+    });
+
     this.logger.log(`User ${sendDto.userEmail} removed from company ${sendDto.companyName}`);
-    return { message: 'User removed successfully by owner' };
+    return {
+      user: companyUser.user,
+      userId: companyUser.user.id,
+      userEmail: companyUser.user.email,
+      companyName: companyUser.company.name,
+      status: Status.FIRED,
+      message: 'User removed successfully by owner',
+    };
   }
 }

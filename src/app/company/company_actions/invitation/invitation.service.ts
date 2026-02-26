@@ -8,6 +8,8 @@ import { Status } from 'src/shared/enum/status.enum';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { Company } from 'src/db/entity/company.entity';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { use } from 'passport';
 
 @Injectable()
 export class InvitationService {
@@ -20,6 +22,7 @@ export class InvitationService {
     private readonly companyRepo: Repository<Company>,
     private readonly userService: UserService,
     private readonly companyService: CompanyService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getCompanyInvitation(ownerId: string, page = 1, limit = 10) {
@@ -84,7 +87,16 @@ export class InvitationService {
 
     const saved = await this.companyInvitationRepo.save(invitation);
 
+    this.eventEmitter.emit('company.send.invitation', {
+      userId: saved.user.id,
+      initiatorId: saved.company.owner.id,
+      referenceId: saved.id,
+      companyName: saved.company.name,
+      text: `Company "${saved.company.name}" invite you.`,
+    });
+
     return {
+      userId: saved.user.id,
       userEmail: saved.user.email,
       companyName: saved.company.name,
       status: saved.status,
@@ -114,10 +126,19 @@ export class InvitationService {
     existing.status = Status.CANCELED;
     const updated = await this.companyInvitationRepo.save(existing);
 
+    this.eventEmitter.emit('company.cancel.invitation', {
+      userId: updated.user.id,
+      initiatorId: ownerId,
+      referenceId: updated.id,
+      companyName: updated.company.name,
+      text: `Your invitation to company "${updated.company.name}" was cancelled.`,
+    });
+
     this.logger.log(
       `Invitation to ${sendDto.userEmail} for company ${sendDto.companyName} cancelled by owner ${ownerId}`,
     );
     return {
+      userId: updated.user.id,
       userEmail: updated.user.email,
       companyName: updated.company.name,
       status: updated.status,

@@ -18,5 +18,6 @@ import { User } from 'src/db/entity/user.entity';
   ],
   controllers: [UserRequestController],
   providers: [UserRequestService],
+  exports: [UserRequestService],
 })
 export class UserRequestModule {}

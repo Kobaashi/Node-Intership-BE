@@ -13,6 +13,7 @@ import { Status } from 'src/shared/enum/status.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { Repository } from 'typeorm';
 import { CompanyUserService } from 'src/app/company/company_actions/company_user/company_user.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class UserInvitationService {
@@ -24,6 +25,7 @@ export class UserInvitationService {
     @InjectRepository(CompanyInvitation)
     private readonly companyInvitationRepo: Repository<CompanyInvitation>,
     private readonly companyUserService: CompanyUserService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getUserInvitation(userId: string, page = 1, limit = 10) {
@@ -81,6 +83,16 @@ export class UserInvitationService {
     existing.status = Status.ACCEPTED;
     const updatedInvitation = await this.companyInvitationRepo.save(existing);
 
+    this.eventEmitter.emit('user.accept.invitation', {
+      userId: updatedInvitation.user.id,
+      initiatorId: updatedInvitation.company.owner.id,
+      referenceId: updatedInvitation.id,
+      companyName: updatedInvitation.company.name,
+      userFirstName: updatedInvitation.user.firstName,
+      userSecondName: updatedInvitation.user.secondName,
+      text: `User ${updatedInvitation.user.firstName} ${updatedInvitation.user.secondName} accept invite to your company "${updatedInvitation.company.name}"`,
+    });
+
     const newMember = await this.companyUserService.createCompanyUser(userId, sendDto.companyName);
 
     this.logger.log(
@@ -88,6 +100,7 @@ export class UserInvitationService {
     );
 
     return {
+      userId: newMember.user.id,
       invitation: updatedInvitation,
       newMember,
       userEmail: newMember.user.email,
@@ -114,10 +127,22 @@ export class UserInvitationService {
     existing.status = Status.DECLINED;
     const updated = await this.companyInvitationRepo.save(existing);
 
+    this.eventEmitter.emit('user.decline.invitation', {
+      userId: updated.user.id,
+      initiatorId: updated.company.owner.id,
+      referenceId: updated.id,
+      companyName: updated.company.name,
+      userFirstName: updated.user.firstName,
+      userSecondName: updated.user.secondName,
+      text: `User ${updated.user.firstName} ${updated.user.secondName} decline invite to your company "${updated.company.name}"`,
+    });
+
     this.logger.log(
       `Invitation to ${sendDto.userEmail} for company ${sendDto.companyName} cancelled by user ${userId}`,
     );
     return {
+      invitation: updated,
+      userId: updated.user.id,
       userEmail: updated.user.email,
       companyName: updated.company.name,
       status: updated.status,
