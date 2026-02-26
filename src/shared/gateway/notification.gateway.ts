@@ -16,7 +16,7 @@ export class NotificationGateWay implements OnGatewayConnection, OnGatewayDiscon
 
   constructor(private jwtService: JwtService) {}
 
-  private userSocketMap = new Map<string, string>();
+  private userSockets = new Map<string, Set<string>>();
 
   handleConnection(client: Socket) {
     try {
@@ -26,8 +26,13 @@ export class NotificationGateWay implements OnGatewayConnection, OnGatewayDiscon
       const userId = payload.sub || payload.userId;
       if (!userId) throw new Error('No userId');
 
-      this.userSocketMap.set(userId, client.id);
-      console.log(`✓ User ${userId} connected`);
+      if (!this.userSockets.has(userId)) {
+        this.userSockets.set(userId, new Set());
+      }
+
+      this.userSockets.get(userId)!.add(client.id);
+
+      console.log(`✓ User ${userId} connected (socket: ${client.id})`);
     } catch (err) {
       console.error('WS Auth failed:', err);
       client.disconnect();
@@ -35,19 +40,31 @@ export class NotificationGateWay implements OnGatewayConnection, OnGatewayDiscon
   }
 
   handleDisconnect(client: Socket) {
-    for (const [userId, socketId] of this.userSocketMap.entries()) {
-      if (socketId === client.id) {
-        this.userSocketMap.delete(userId);
-        console.log(`✗ User ${userId} disconnected`);
+    for (const [userId, sockets] of this.userSockets.entries()) {
+      if (sockets.has(client.id)) {
+        sockets.delete(client.id);
+
+        if (sockets.size === 0) {
+          this.userSockets.delete(userId);
+          console.log(`✗ User ${userId} fully disconnected`);
+        } else {
+          console.log(
+            `✗ Socket ${client.id} disconnected (user ${userId} still has ${sockets.size} active socket(s))`,
+          );
+        }
         break;
       }
     }
   }
 
   sendNotificationToUser(userId: string, notification: any) {
-    const socketId = this.userSocketMap.get(userId);
-    if (socketId) {
-      this.server.to(socketId).emit('notification', notification);
+    const sockets = this.userSockets.get(userId);
+
+    if (sockets && sockets.size > 0) {
+      for (const socketId of sockets) {
+        this.server.to(socketId).emit('notification', notification);
+      }
+      console.log(`📩 Notification sent to user ${userId} via ${sockets.size} socket(s)`);
     }
   }
 
