@@ -16,6 +16,8 @@ export enum NotificationCategory {
 
   QUIZ_CREATED = 'quiz_created',
   QUIZ_REMINDER = 'quiz_reminder',
+  QUIZ_UPDATED = 'quiz_updated`,',
+  QUIZ_DELETED = 'quiz_deleted',
 
   SEND_INVITATION = 'send_invatation',
   SEND_REQUEST = 'send_request',

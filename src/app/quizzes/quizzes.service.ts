@@ -261,7 +261,7 @@ export class QuizzesService {
 
     if (!quizWithRelations) throw new NotFoundException('Quiz not found after update');
 
-    return {
+    const resposnse = {
       id: quizWithRelations.id,
       title: quizWithRelations.title,
       description: quizWithRelations.description,
@@ -278,6 +278,14 @@ export class QuizzesService {
       })),
       message: 'Quiz successfully updated',
     };
+
+    this.eventEmitter.emit('quiz.updated', {
+      quiz: quizWithRelations,
+      companyId: quizWithRelations.company.id,
+      updatedById: userId,
+    });
+
+    return resposnse;
   }
 
   async deleteQuiz(userId: string, quizId: string, companyName: string) {
@@ -293,6 +301,11 @@ export class QuizzesService {
     if (!quiz) throw new NotFoundException('Quiz not found');
 
     try {
+      this.eventEmitter.emit('quiz.deleted', {
+        quiz,
+        companyId: quiz.company.id,
+        deletedById: userId,
+      });
       await this.quizRepo.softRemove(quiz);
     } catch (err) {
       this.logger.error('Error deleting quiz:', err);

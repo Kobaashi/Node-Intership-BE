@@ -9,6 +9,7 @@ import { UserInvitationService } from 'src/app/user/actions/user_invitation/user
 import { UserRequestService } from 'src/app/user/actions/user_request/user_request.service';
 import { UserFromJwt } from '../interface/userFromJwt.interface';
 import { RequestService } from 'src/app/company/company_actions/request/request.service';
+import { UserService } from 'src/app/user/user.service';
 
 @Injectable()
 export class NotificationListener {
@@ -18,6 +19,7 @@ export class NotificationListener {
     private readonly notificationService: NotificationService,
     private readonly inviteService: InvitationService,
     private readonly userInviteService: UserInvitationService,
+    private readonly userService: UserService,
     private readonly userRequest: UserRequestService,
     private readonly companyRequest: RequestService,
   ) {}
@@ -40,6 +42,68 @@ export class NotificationListener {
       type: NotificationType.INSTANT,
       companyId: payload.companyId,
       initiatorId: payload.createdById,
+      referenceId: payload.quiz.id,
+    });
+  }
+
+  @OnEvent('quiz.updated')
+  async handleQuizUpdatedEvent(payload: { quiz: Quiz; companyId: string; updatedById: string }) {
+    const userIds = await this.notificationService.getCompanyUserIds(
+      payload.updatedById,
+      payload.companyId,
+    );
+
+    if (userIds.length === 0) {
+      this.logger.warn('No users to notify for quiz update');
+      return;
+    }
+
+    const updater = await this.userService.getUserByIdOrAuth0Id(payload.updatedById);
+
+    if (!updater) {
+      this.logger.warn(
+        `Cannot find user with id ${payload.updatedById} for quiz update notification`,
+      );
+      return;
+    }
+
+    await this.notificationService.notificationCompanyUser(userIds, {
+      text: `Quiz "${payload.quiz.title}" was updated by ${updater.firstName} ${updater.secondName}`,
+      category: NotificationCategory.QUIZ_UPDATED,
+      type: NotificationType.INSTANT,
+      companyId: payload.companyId,
+      initiatorId: payload.updatedById,
+      referenceId: payload.quiz.id,
+    });
+  }
+
+  @OnEvent('quiz.deleted')
+  async handleQuizDeletedEvent(payload: { quiz: Quiz; companyId: string; deletedById: string }) {
+    const userIds = await this.notificationService.getCompanyUserIds(
+      payload.deletedById,
+      payload.companyId,
+    );
+
+    if (userIds.length === 0) {
+      this.logger.warn('No users to notify for quiz deletion');
+      return;
+    }
+
+    const deleter = await this.userService.getUserByIdOrAuth0Id(payload.deletedById);
+
+    if (!deleter) {
+      this.logger.warn(
+        `Cannot find user with id ${payload.deletedById} for quiz update notification`,
+      );
+      return;
+    }
+
+    await this.notificationService.notificationCompanyUser(userIds, {
+      text: `Quiz "${payload.quiz.title}" was deleted by ${deleter.firstName} ${deleter.secondName}`,
+      category: NotificationCategory.QUIZ_DELETED,
+      type: NotificationType.INSTANT,
+      companyId: payload.companyId,
+      initiatorId: payload.deletedById,
       referenceId: payload.quiz.id,
     });
   }
