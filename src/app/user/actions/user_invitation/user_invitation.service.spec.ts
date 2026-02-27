@@ -7,9 +7,11 @@ import { CompanyUserService } from 'src/app/company/company_actions/company_user
 import { Status } from 'src/shared/enum/status.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('UserInvitationService', () => {
   let service: UserInvitationService;
+  let eventEmitter: EventEmitter2;
 
   let companyUserRepoMock: any;
   let companyInvitationRepoMock: any;
@@ -36,10 +38,24 @@ describe('UserInvitationService', () => {
         { provide: getRepositoryToken(CompanyUser), useValue: companyUserRepoMock },
         { provide: getRepositoryToken(CompanyInvitation), useValue: companyInvitationRepoMock },
         { provide: CompanyUserService, useValue: companyUserServiceMock },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<UserInvitationService>(UserInvitationService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {

@@ -30,11 +30,6 @@ export class NotificationController {
     return this.notificationService.getUserNotifications(userId);
   }
 
-  @Patch('create')
-  async createNotification(@Body() dto: NewNotificationDto): Promise<Notification> {
-    return this.notificationService.createNotification(dto);
-  }
-
   @Patch('mark-read/:notificationId')
   async markAsRead(
     @Param('notificationId') notificationId: string,

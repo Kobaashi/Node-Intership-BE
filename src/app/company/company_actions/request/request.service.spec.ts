@@ -11,9 +11,11 @@ import {
   ForbiddenException,
   InternalServerErrorException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('RequestService', () => {
   let service: RequestService;
+  let eventEmitter: EventEmitter2;
 
   let userRequestRepoMock: any;
   let companyUserRepoMock: any;
@@ -48,10 +50,24 @@ describe('RequestService', () => {
         { provide: getRepositoryToken(CompanyUser), useValue: companyUserRepoMock },
         { provide: getRepositoryToken(Company), useValue: companyRepoMock },
         { provide: CompanyUserService, useValue: companyUserServiceMock },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<RequestService>(RequestService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {
@@ -112,13 +128,24 @@ describe('RequestService', () => {
       companyUserServiceMock.createCompanyUser.mockResolvedValue(newMember);
 
       const result = await service.acceptedRequest('owner1', sendDto);
-      expect(result).toEqual({
-        userEmail: 'user@test.com',
-        companyName: 'ABC',
-        status: Status.ACCEPTED,
-        newMemberEmail: 'user@test.com',
-        newMemberRole: 'MEMBER',
-      });
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          userEmail: 'user@test.com',
+          companyName: 'ABC',
+          status: Status.ACCEPTED,
+          newMemberEmail: 'user@test.com',
+          newMemberRole: 'MEMBER',
+        }),
+      );
+
+      expect(result.userId).toBe('user1');
+      expect(result.request).toEqual(
+        expect.objectContaining({
+          id: 'req1',
+          status: Status.ACCEPTED,
+        }),
+      );
     });
   });
 
@@ -151,7 +178,9 @@ describe('RequestService', () => {
       userRequestRepoMock.save.mockResolvedValue({ ...request, status: Status.DECLINED });
 
       const result = await service.declinedRequest('owner1', sendDto);
+
       expect(result).toEqual({
+        userId: 'user1',
         userEmail: 'user@test.com',
         companyName: 'ABC',
         status: Status.DECLINED,
@@ -194,7 +223,12 @@ describe('RequestService', () => {
     });
 
     it('should delete user from company successfully', async () => {
-      const companyUser = { id: 'cu1', user: { email: 'user@test.com' }, company: { name: 'ABC' } };
+      const companyUser = {
+        id: 'cu1',
+        user: { id: 'user1', email: 'user@test.com' },
+        company: { id: 'company1', name: 'ABC', owner: { id: 'owner1' } },
+      };
+
       companyRepoMock.findOne.mockResolvedValue({
         id: 'company1',
         owner: { id: 'owner1' },
@@ -204,7 +238,15 @@ describe('RequestService', () => {
       companyUserRepoMock.softDelete.mockResolvedValue({});
 
       const result = await service.deleteUserFromCompany('owner1', sendDto);
-      expect(result).toEqual({ message: 'User removed successfully by owner' });
+
+      expect(result).toEqual(
+        expect.objectContaining({
+          message: 'User removed successfully by owner',
+          userEmail: 'user@test.com',
+          companyName: 'ABC',
+          status: Status.FIRED,
+        }),
+      );
     });
   });
 });

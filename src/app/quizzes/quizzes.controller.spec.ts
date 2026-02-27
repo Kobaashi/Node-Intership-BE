@@ -9,6 +9,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { UserService } from '../user/user.service';
 import { CompanyService } from '../company/company.service';
+import { RedisService } from 'src/shared/service/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('QuizzesController', () => {
   let controller: QuizzesController;
@@ -81,6 +83,24 @@ describe('QuizzesController', () => {
               id: 'test-company-id',
               name: 'TestCompany',
             }),
+          },
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            get: jest.fn(),
+            set: jest.fn().mockResolvedValue(true),
+            del: jest.fn(),
+            storeQuizAnswers: jest.fn().mockResolvedValue(true),
+          },
+        },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
           },
         },
       ],

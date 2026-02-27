@@ -8,9 +8,11 @@ import { CompanyService } from 'src/app/company/company.service';
 import { Status } from 'src/shared/enum/status.enum';
 import { NotFoundException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('UserRequestService', () => {
   let service: UserRequestService;
+  let eventEmitter: EventEmitter2;
 
   let userRequestRepoMock: any;
   let companyUserRepoMock: any;
@@ -18,7 +20,11 @@ describe('UserRequestService', () => {
   let companyServiceMock: any;
 
   const mockUser = { id: 'user1', email: 'a@a.com' };
-  const mockCompany = { id: 'company1', name: 'ABC' };
+  const mockCompany = {
+    id: 'company1',
+    name: 'ABC',
+    owner: { id: 'owner1' },
+  };
 
   beforeEach(async () => {
     userRequestRepoMock = {
@@ -35,6 +41,7 @@ describe('UserRequestService', () => {
 
     userServiceMock = {
       getUserByEmail: jest.fn(),
+      getUserByIdOrAuth0Id: jest.fn(),
     };
 
     companyServiceMock = {
@@ -48,10 +55,20 @@ describe('UserRequestService', () => {
         { provide: getRepositoryToken(CompanyUser), useValue: companyUserRepoMock },
         { provide: UserService, useValue: userServiceMock },
         { provide: CompanyService, useValue: companyServiceMock },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<UserRequestService>(UserRequestService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
   });
 
   it('should be defined', () => {
@@ -119,15 +136,28 @@ describe('UserRequestService', () => {
       companyServiceMock.getCompanyByName.mockResolvedValue(mockCompany);
       userRequestRepoMock.findOne.mockResolvedValue(null);
       userRequestRepoMock.create.mockImplementation((dto) => dto);
-      userRequestRepoMock.save.mockImplementation((inv) => Promise.resolve(inv));
+      userRequestRepoMock.save.mockImplementation((inv) =>
+        Promise.resolve({
+          ...inv,
+          id: inv.id || 'req-123',
+          user: { ...mockUser, firstName: 'Test' },
+          company: {
+            id: 'company1',
+            name: 'ABC',
+            owner: { id: 'owner1' },
+          },
+        }),
+      );
 
       const result = await service.sendRequest(currentUser as any, sendDto);
 
-      expect(result).toEqual({
-        userEmail: 'a@a.com',
-        companyName: 'ABC',
-        status: Status.PENDING,
-      });
+      expect(result).toEqual(
+        expect.objectContaining({
+          userEmail: 'a@a.com',
+          companyName: 'ABC',
+          status: Status.PENDING,
+        }),
+      );
     });
   });
 
@@ -135,11 +165,15 @@ describe('UserRequestService', () => {
     const sendDto: SendDto = { userEmail: 'a@a.com', companyName: 'ABC' };
 
     it('should throw NotFoundException if no pending request', async () => {
+      userServiceMock.getUserByIdOrAuth0Id.mockResolvedValue(mockUser);
       userRequestRepoMock.findOne.mockResolvedValue(null);
+
       await expect(service.cancelledRequest('user1', sendDto)).rejects.toThrow(NotFoundException);
     });
 
     it('should cancel request successfully', async () => {
+      userServiceMock.getUserByIdOrAuth0Id.mockResolvedValue(mockUser);
+
       const mockRequest = {
         id: 'req1',
         status: Status.PENDING,
@@ -151,11 +185,13 @@ describe('UserRequestService', () => {
 
       const result = await service.cancelledRequest('user1', sendDto);
 
-      expect(result).toEqual({
-        userEmail: 'a@a.com',
-        companyName: 'ABC',
-        status: Status.CANCELED,
-      });
+      expect(result).toEqual(
+        expect.objectContaining({
+          userEmail: 'a@a.com',
+          companyName: 'ABC',
+          status: Status.CANCELED,
+        }),
+      );
     });
   });
 
@@ -168,13 +204,25 @@ describe('UserRequestService', () => {
     });
 
     it('should remove user from company successfully', async () => {
-      const companyUser = { id: 'cu1', user: mockUser, company: mockCompany };
+      const companyUser = {
+        id: 'cu1',
+        user: { ...mockUser, firstName: 'Test' },
+        company: {
+          id: 'company1',
+          name: 'ABC',
+          owner: { id: 'owner1' },
+        },
+      };
       companyUserRepoMock.findOne.mockResolvedValue(companyUser);
       companyUserRepoMock.softDelete.mockResolvedValue(undefined);
 
       const result = await service.leaveCompany('user1', sendDto);
 
-      expect(result).toEqual({ message: 'You have successfully left the company' });
+      expect(result).toEqual(
+        expect.objectContaining({
+          message: 'You have successfully left the company',
+        }),
+      );
     });
   });
 });
