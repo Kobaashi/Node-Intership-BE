@@ -26,13 +26,4 @@ export class User extends Base {
 
   @OneToMany(() => Quiz, (quiz) => quiz.createdBy)
   quizzes: Quiz[];
-
-  @Column('decimal', { precision: 5, scale: 4, nullable: true })
-  overAllRating: number;
-
-  @Column('int', { default: 0 })
-  totalQuestionsAnswered: number;
-
-  @Column('int', { default: 0 })
-  totalCorrectAnswers: number;
 }

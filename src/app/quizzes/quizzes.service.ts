@@ -280,10 +280,18 @@ export class QuizzesService {
     companyName: string,
     dto: CompleteQuizDto,
   ): Promise<QuizCompletionResultDto> {
-    if (!userId) throw new UnauthorizedException();
+    if (!userId) throw new UnauthorizedException('You are not logged in');
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
+
+    const companyUser = await this.companyUserRepo.findOne({
+      where: {
+        user: { id: user.id },
+        company: { name: companyName },
+      },
+    });
+    if (!companyUser) throw new NotFoundException('Such user is not in company');
 
     const company = await this.companyservice.getCompanyByName(userId, companyName);
     if (!company) throw new NotFoundException('Company not found');
@@ -362,13 +370,13 @@ export class QuizzesService {
 
     await this.quizCompleteRepo.save(completion);
 
-    user.totalQuestionsAnswered = (user.totalQuestionsAnswered || 0) + totalQuestions;
-    user.totalCorrectAnswers = (user.totalCorrectAnswers || 0) + correctCount;
-    user.overAllRating = user.totalCorrectAnswers
-      ? user.totalCorrectAnswers / user.totalQuestionsAnswered
+    companyUser.totalQuestionsAnswered = (companyUser.totalQuestionsAnswered || 0) + totalQuestions;
+    companyUser.totalCorrectAnswers = (companyUser.totalCorrectAnswers || 0) + correctCount;
+    companyUser.overAllRating = companyUser.totalCorrectAnswers
+      ? companyUser.totalCorrectAnswers / companyUser.totalQuestionsAnswered
       : 0;
 
-    await this.userRepo.save(user);
+    await this.companyUserRepo.save(companyUser);
 
     const [companyRating, globalRating] = await Promise.all([
       this.getCompanyRating(userId, companyName),

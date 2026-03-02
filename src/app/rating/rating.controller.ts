@@ -2,6 +2,9 @@ import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { RatingService } from './rating.service';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
+import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
+import { Role } from 'src/shared/enum/role.enum';
 
 @ApiTags('Rating')
 @Controller('rating')
@@ -16,7 +19,8 @@ export class RatingController {
     example: 'google',
   })
   @ApiResponse({ status: 201, description: 'Rating in company' })
-  @UseGuards(Jwt_Auth0Guard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN, Role.MEMBER)
   @Get('users/:companyName')
   async getUserCompanyRating(@Param('companyName') companyName: string) {
     const rating = await this.ratingService.getAllUserRatingsInCompany(companyName);

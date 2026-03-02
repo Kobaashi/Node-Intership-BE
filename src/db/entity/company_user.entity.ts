@@ -14,4 +14,13 @@ export class CompanyUser extends Base {
 
   @Column({ type: 'enum', enum: Role, default: Role.MEMBER })
   role: Role;
+
+  @Column('decimal', { precision: 5, scale: 4, nullable: true })
+  overAllRating: number;
+
+  @Column('int', { default: 0 })
+  totalQuestionsAnswered: number;
+
+  @Column('int', { default: 0 })
+  totalCorrectAnswers: number;
 }
