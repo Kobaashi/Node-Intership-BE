@@ -20,7 +20,7 @@ export class Quiz extends Base {
   @OneToMany(() => QuizQuestion, (question) => question.quiz, { cascade: true })
   questions: QuizQuestion[];
 
-  @ManyToOne(() => User, (user) => user.quizzes, { nullable: false })
+  @ManyToOne(() => User, (user) => user.quizzes, { nullable: true, onDelete: 'SET NULL' })
   createdBy: User;
 
   @ManyToOne(() => User, { nullable: true })

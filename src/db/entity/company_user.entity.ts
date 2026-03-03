@@ -12,6 +12,15 @@ export class CompanyUser extends Base {
   @ManyToOne(() => Company, (company) => company.companyUsers)
   company: Company;
 
-  @Column({ type: 'text', default: Role.MEMBER })
+  @Column({ type: 'enum', enum: Role, default: Role.MEMBER })
   role: Role;
+
+  @Column('decimal', { precision: 5, scale: 4, nullable: true })
+  overAllRating: number;
+
+  @Column('int', { default: 0 })
+  totalQuestionsAnswered: number;
+
+  @Column('int', { default: 0 })
+  totalCorrectAnswers: number;
 }

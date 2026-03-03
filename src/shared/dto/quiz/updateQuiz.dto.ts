@@ -1,13 +1,20 @@
-import { ArrayMinSize, IsNotEmpty, IsString, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class UpdateAnswerOptionDto {
   @IsString()
   @IsNotEmpty()
   text: string;
+
+  @IsOptional()
+  id?: string;
 }
 
 export class UpdateQuestionDto {
+  @IsString()
+  @IsNotEmpty()
+  id: string;
+
   @IsString()
   @IsNotEmpty()
   question: string;

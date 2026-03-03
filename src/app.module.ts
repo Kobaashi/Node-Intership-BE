@@ -15,6 +15,8 @@ import { UserRequestModule } from './app/user/actions/user_request/user_request.
 import { QuizzesService } from './app/quizzes/quizzes.service';
 import { QuizzesController } from './app/quizzes/quizzes.controller';
 import { QuizzesModule } from './app/quizzes/quizzes.module';
+import { RatingController } from './app/rating/rating.controller';
+import { RatingModule } from './app/rating/rating.module';
 
 @Module({
   imports: [
@@ -31,8 +33,9 @@ import { QuizzesModule } from './app/quizzes/quizzes.module';
     UserInvitationModule,
     UserRequestModule,
     QuizzesModule,
+    RatingModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, RatingController],
   providers: [AppService, ResponsesService],
 })
 export class AppModule {}
