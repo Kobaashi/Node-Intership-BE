@@ -24,7 +24,6 @@ import type { QueryPagination } from 'src/shared/interface/pagination.interface'
 import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
 import { Role } from 'src/shared/enum/role.enum';
 import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
-import { RoleGuard } from 'src/shared/service/guard/role.guard';
 
 @ApiTags('Quizzes')
 @Controller('quizzes')
