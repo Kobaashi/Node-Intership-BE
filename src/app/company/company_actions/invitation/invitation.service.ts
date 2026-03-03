@@ -8,6 +8,7 @@ import { Status } from 'src/shared/enum/status.enum';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { Company } from 'src/db/entity/company.entity';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
 
 @Injectable()
 export class InvitationService {
@@ -22,7 +23,11 @@ export class InvitationService {
     private readonly companyService: CompanyService,
   ) {}
 
-  async getCompanyInvitation(ownerId: string, page = 1, limit = 10) {
+  async getCompanyInvitation(
+    ownerId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<CompanyInvitation>> {
     const ownCompany = await this.companyRepo.find({
       where: { owner: { id: ownerId } },
     });
@@ -91,7 +96,7 @@ export class InvitationService {
     };
   }
 
-  async cancelledInvitation(ownerId: string, sendDto: SendDto) {
+  async cancelledInvitation(ownerId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },

@@ -15,6 +15,8 @@ import { Status } from 'src/shared/enum/status.enum';
 import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { RequestDeleteMemberDto } from 'src/shared/dto/request/request_response.dto';
 
 @Injectable()
 export class RequestService {
@@ -30,7 +32,11 @@ export class RequestService {
     private readonly companyUserService: CompanyUserService,
   ) {}
 
-  async getCompanyRequest(ownerId: string, page = 1, limit = 10) {
+  async getCompanyRequest(
+    ownerId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<UserRequest>> {
     const ownCompany = await this.companyRepo.find({ where: { owner: { id: ownerId } } });
 
     if (ownCompany.length === 0) {
@@ -134,7 +140,7 @@ export class RequestService {
     };
   }
 
-  async deleteUserFromCompany(ownerId: string, sendDto: SendDto) {
+  async deleteUserFromCompany(ownerId: string, sendDto: SendDto): Promise<RequestDeleteMemberDto> {
     const company = await this.companyRepo.findOne({
       relations: ['owner'],
       where: {
@@ -161,7 +167,6 @@ export class RequestService {
       throw new NotFoundException('User not found in this company');
     }
 
-    // Перед видаленням переконаємося, що entity валідна
     if (!companyUser.id) {
       this.logger.error('Invalid companyUser entity');
       throw new InternalServerErrorException('Invalid entity');
@@ -170,6 +175,11 @@ export class RequestService {
     await this.companyUserRepo.softDelete(companyUser.id);
 
     this.logger.log(`User ${sendDto.userEmail} removed from company ${sendDto.companyName}`);
-    return { message: 'User removed successfully by owner' };
+
+    return {
+      user: companyUser.user,
+      company: companyUser.company,
+      message: 'User removed successfully by owner',
+    };
   }
 }

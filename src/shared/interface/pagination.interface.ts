@@ -4,3 +4,7 @@ export interface PaginationResult<T> {
   page: number;
   limit: number;
 }
+export interface QueryPagination {
+  page: number;
+  limit: number;
+}
