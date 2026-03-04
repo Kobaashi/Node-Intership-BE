@@ -10,6 +10,7 @@ import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Role } from 'src/shared/enum/role.enum';
+import { isUUID, IsUUID } from 'class-validator';
 
 @Injectable()
 export class CompanyService {
@@ -17,7 +18,7 @@ export class CompanyService {
 
   constructor(
     @InjectRepository(Company)
-    private readonly compatyRepository: Repository<Company>,
+    private readonly companyRepository: Repository<Company>,
     @InjectRepository(CompanyUser)
     private readonly companyUserRepository: Repository<CompanyUser>,
     private readonly userService: UserService,
@@ -25,7 +26,12 @@ export class CompanyService {
   ) {}
 
   async getCompanyById(userId: string, id: string) {
-    const company = await this.compatyRepository.findOne({
+    if (!id || !isUUID(id)) {
+      this.logger.warn(`Invalid UUID format: ${id}`);
+      throw new NotFoundException('Cannot find company');
+    }
+
+    const company = await this.companyRepository.findOne({
       where: [
         { id, visible: 'visible' },
         { id, visible: 'hidden', owner: { id: userId } },
@@ -49,7 +55,7 @@ export class CompanyService {
     this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
 
     try {
-      return await this.paginationService.paginate(this.compatyRepository, page, limit, {
+      return await this.paginationService.paginate(this.companyRepository, page, limit, {
         where: [{ visible: 'visible' }, { visible: 'hidden', owner: { id: userId } }],
         relations: ['owner'],
       });
@@ -60,7 +66,7 @@ export class CompanyService {
   }
 
   async getCompanyByName(userId: string, name: string) {
-    const company = await this.compatyRepository.findOne({
+    const company = await this.companyRepository.findOne({
       where: [
         { name, visible: 'visible' },
         { name, visible: 'hidden', owner: { id: userId } },
@@ -84,7 +90,7 @@ export class CompanyService {
       throw new NotFoundException('User not found');
     }
 
-    const newCompany: Company = this.compatyRepository.create({
+    const newCompany: Company = this.companyRepository.create({
       name: companyDto.name,
       description: companyDto.description,
       owner: dbUser,
@@ -93,7 +99,7 @@ export class CompanyService {
       deletedAt: null,
     });
 
-    const savedCompany = await this.compatyRepository.save(newCompany);
+    const savedCompany = await this.companyRepository.save(newCompany);
 
     const savedComapnyOwner = this.companyUserRepository.create({
       user: dbUser,
@@ -109,29 +115,24 @@ export class CompanyService {
   }
 
   async updateCompany(name: string, companyDto: CompanyDto) {
-    try {
-      const company = await this.compatyRepository.findOne({ where: { name } });
+    const company = await this.companyRepository.findOne({ where: { name } });
 
-      if (!company) {
-        this.logger.error('such company dont exist');
-        throw new NotFoundException('such company dont exist');
-      }
-
-      company.name = companyDto.name ?? company.name;
-      company.description = companyDto.description ?? company.description;
-
-      const updateCompany = this.compatyRepository.save(company);
-      this.logger.log(`Company with name ${company.name} successfully updated`);
-      return updateCompany;
-    } catch (error) {
-      this.logger.error(`Error updating company with name ${name}: ${error.message}`);
-      throw new BadRequestException('Cannot update Company');
+    if (!company) {
+      this.logger.error('such company dont exist');
+      throw new NotFoundException('such company dont exist');
     }
+
+    company.name = companyDto.name ?? company.name;
+    company.description = companyDto.description ?? company.description;
+
+    const updatedCompany = await this.companyRepository.save(company);
+    this.logger.log(`Company with name ${company.name} successfully updated`);
+    return updatedCompany;
   }
 
   async updateCompanyVisibility(name: string, companyDto: CompanyDto) {
     try {
-      const company = await this.compatyRepository.findOne({ where: { name } });
+      const company = await this.companyRepository.findOne({ where: { name } });
 
       if (!company) {
         this.logger.error('such company dont exist');
@@ -140,7 +141,7 @@ export class CompanyService {
 
       company.visible = companyDto.visible ?? company.visible;
 
-      const updateCompany = this.compatyRepository.save(company);
+      const updateCompany = this.companyRepository.save(company);
       this.logger.log(`Company with name ${company.name} successfully updated`);
       return updateCompany;
     } catch (error) {
@@ -151,28 +152,23 @@ export class CompanyService {
 
   async deleteCompany(name: string) {
     let dbCompany;
-    try {
-      dbCompany = await this.compatyRepository.findOne({ where: { name } });
+    dbCompany = await this.companyRepository.findOne({ where: { name } });
 
-      if (!dbCompany) {
-        this.logger.error('such company dont exist');
-        throw new NotFoundException('such company dont exist');
-      }
-
-      dbCompany.visible = 'hidden';
-
-      const result = await this.compatyRepository.softDelete({ id: dbCompany.id });
-
-      if (result.affected === 0) {
-        this.logger.warn(`Company with id ${dbCompany.id} not found for deletion`);
-        return false;
-      }
-
-      this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
-      return dbCompany;
-    } catch (error) {
-      this.logger.error(`Error deleting company: ${error.message}`);
-      throw new BadRequestException('Cannot delete company');
+    if (!dbCompany) {
+      this.logger.error('such company dont exist');
+      throw new NotFoundException('such company dont exist');
     }
+
+    dbCompany.visible = 'hidden';
+
+    const result = await this.companyRepository.softDelete({ id: dbCompany.id });
+
+    if (result.affected === 0) {
+      this.logger.warn(`Company with id ${dbCompany.id} not found for deletion`);
+      return false;
+    }
+
+    this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
+    return dbCompany;
   }
 }

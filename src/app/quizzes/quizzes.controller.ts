@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -20,6 +21,9 @@ import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
 import { UpdateQuestionDto, UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
 import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
+import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
+import { Role } from 'src/shared/enum/role.enum';
 
 @ApiTags('Quizzes')
 @Controller('quizzes')
@@ -43,7 +47,8 @@ export class QuizzesController {
   @ApiOperation({ summary: 'Creating quiz' })
   @ApiBody({ type: NewQuizDto })
   @ApiResponse({ status: 201, description: 'Quiz successsfully created', type: QuizResponseDto })
-  @UseGuards(Jwt_Auth0Guard, OwnerGuard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @Post('create/:companyName')
   async createQuiz(
     @CurrentUser() user: UserFromJwt,
@@ -58,7 +63,8 @@ export class QuizzesController {
   @ApiOperation({ summary: 'Update quiz' })
   @ApiBody({ type: UpdateQuestionDto })
   @ApiResponse({ status: 201, description: 'Quiz successsfully updated', type: QuizResponseDto })
-  @UseGuards(Jwt_Auth0Guard, OwnerGuard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @Patch('update/:quizId/:companyName')
   async updateQuiz(
     @CurrentUser() user: UserFromJwt,
@@ -73,6 +79,7 @@ export class QuizzesController {
 
   @UseGuards(Jwt_Auth0Guard)
   @Post(':companyName/:quizId/complete')
+  @HttpCode(200)
   async completeQuiz(
     @CurrentUser() user: UserFromJwt,
     @Param('quizId') quizId: string,
@@ -82,7 +89,8 @@ export class QuizzesController {
     return await this.quizService.completeQuiz(user.id, quizId, companyName, completeDto);
   }
 
-  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @Delete('delete/:quizId/:companyName')
   async deleteQuiz(
     @CurrentUser() user: UserFromJwt,

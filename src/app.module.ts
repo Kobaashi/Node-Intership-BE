@@ -30,6 +30,11 @@ import { ScheduleModule } from '@nestjs/schedule';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // envFilePath: process.env.NODE_ENV === 'test' ? '.env.test' : '.env', // або ['.env', '.env.test'] для каскадного завантаження
+      // ignoreEnvFile: false,
+      // validationOptions: {
+      //   allowUnknown: true,
+      // },
     }),
     DatabaseModule,
     UserModule,

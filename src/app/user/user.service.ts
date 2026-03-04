@@ -68,6 +68,9 @@ export class UserService {
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
+    console.log(`🔍 getUserByEmail called: ${email}, NODE_ENV: ${process.env.NODE_ENV}`);
+
+    const where: any = { email };
     try {
       this.logger.log(`Fetching user with email: ${email}`);
       return this.userRepository.findOne({ where: { email } });
@@ -87,7 +90,7 @@ export class UserService {
     if (existingEmail) {
       this.logger.warn(`Trying sign up with existing email: ${createUserDto.email}`);
 
-      throw new BadRequestException('Email alredy in use');
+      throw new BadRequestException('Email already in use');
     }
 
     const newUser: DeepPartial<User> = this.userRepository.create({

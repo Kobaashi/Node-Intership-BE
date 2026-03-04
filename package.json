@@ -13,14 +13,20 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test": "jest --config jest.config.js",
+    "test:watch": "jest --config jest.config.js --watch",
+    "test:cov": "jest --config jest.config.js --coverage",
+    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --config jest.config.js --runInBand",
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
     "migration:generate": "yarn typeorm migration:generate src/db/migration -d src/db/config/database.config.ts",
-    "migration:run": "yarn typeorm migration:run -d src/db/config/database.config.ts"
+    "migration:run": "yarn typeorm migration:run -d src/db/config/database.config.ts",
+    "test:e2e": "yarn test:e2e:up && yarn test:e2e:run && yarn test:e2e:down",
+    "test:e2e:up": "docker-compose -f docker-compose.test.yml up -d",
+    "test:e2e:down": "docker-compose -f docker-compose.test.yml down",
+    "test:e2e:run": "jest --config jest-e2e.config.js --runInBand",
+    "test:e2e:watch": "yarn test:e2e:up && jest --config jest-e2e.json --watch --runInBand",
+    "test:e2e:coverage": "yarn test:e2e:up && jest --config jest-e2e.json --coverage --runInBand && yarn test:e2e:down",
+    "test:e2e:clean": "yarn test:e2e:down && docker volume rm -f nestjs-test-db_"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -49,6 +55,7 @@
     "jwks-rsa": "^3.2.2",
     "jwks-rsa-v2": "^2.0.0",
     "passport": "^0.7.0",
+    "passport-auth0": "^1.4.5",
     "passport-jwt": "^4.0.1",
     "pg": "^8.17.2",
     "redis": "^5.11.0",
@@ -91,19 +98,26 @@
       "json",
       "ts"
     ],
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
+    "rootDir": ".",
+    "testEnvironment": "node",
+    "testRegex": "^(?!.*\\.e2e-spec\\.ts$).*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
-    "collectCoverageFrom": [
-      "**/*.(t|j)s"
-    ],
-    "coverageDirectory": "../coverage",
-    "testEnvironment": "node",
     "moduleNameMapper": {
-      "^src/(.*)$": "<rootDir>/$1"
-    }
+      "^src/(.*)$": "<rootDir>/src/$1"
+    },
+    "setupFiles": [
+      "<rootDir>/src/test/setup.ts"
+    ],
+    "globals": {
+      "ts-jest": {
+        "tsconfig": "tsconfig.json"
+      }
+    },
+    "testTimeout": 30000,
+    "forceExit": true,
+    "detectOpenHandles": true
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

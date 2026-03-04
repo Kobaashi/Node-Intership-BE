@@ -27,8 +27,11 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
       transform: true,
       exceptionFactory: (errors) => {
-        console.log(errors);
-        return new BadRequestException(errors);
+        const messages = errors.map((err) => {
+          const constraints = err.constraints ? Object.values(err.constraints).join(', ') : '';
+          return `${err.property}: ${constraints}`;
+        });
+        return new BadRequestException(messages);
       },
     }),
   );

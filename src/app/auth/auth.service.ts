@@ -114,61 +114,74 @@ export class AuthService {
       throw new UnauthorizedException('No refresh token provided');
     }
 
-    let payload: any;
-    try {
-      payload = jwt.verify(refreshToken, process.env.TOKEN_SECRET!);
-    } catch (err) {
+    const sessions = await this.userSessionRepository.find({
+      where: { revoked: false },
+      order: { createdAt: 'DESC' },
+    });
+
+    let matchingSession: UserSession | undefined;
+    let user: User | null = null;
+
+    for (const session of sessions) {
+      const matches = await bcrypt.compare(refreshToken, session.refreshTokenHash);
+      if (matches) {
+        matchingSession = session;
+
+        user = await this.userService.getUserByIdOrAuth0Id(session.userId);
+        break;
+      }
+    }
+
+    if (!matchingSession || !user) {
       await this.logout(res);
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    const user = await this.userService.getUserByEmail(payload['email']);
-    if (!user) {
-      res.clearCookie('accessToken', { httpOnly: true, path: '/' });
-      res.clearCookie('refreshToken', { httpOnly: true, path: '/' });
-      throw new UnauthorizedException('User was not found');
-    }
-
-    if (payload.expiresAt < new Date()) {
+    if (matchingSession.expiresAt < new Date()) {
       await this.logout(res);
+      matchingSession.revoked = true;
+      await this.userSessionRepository.save(matchingSession);
       throw new UnauthorizedException('Refresh token expired');
     }
 
-    const accessToken = jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
-      expiresIn: '1h',
-    });
-
+    const accessToken = this.generateAccessToken(user);
     const newRefreshToken = crypto.randomBytes(64).toString('hex');
     const hashedNewRefreshToken = await bcrypt.hash(
       newRefreshToken,
       AuthService.BCRYPT_SALT_ROUNDS,
     );
 
-    payload.refreshTokenHash = hashedNewRefreshToken;
-    payload.expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    ((payload.auth0Id = user.auth0Id), await this.userSessionRepository.save(payload));
+    matchingSession.revoked = true;
+    await this.userSessionRepository.save(matchingSession);
 
+    const newSession = this.userSessionRepository.create({
+      userId: user.id,
+      refreshTokenHash: hashedNewRefreshToken,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      auth0Id: user.auth0Id ?? undefined,
+      revoked: false,
+    });
+    await this.userSessionRepository.save(newSession);
+
+    const isProd = process.env.NODE_ENV === 'production';
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
+      secure: isProd,
       maxAge: 60 * 60 * 1000,
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
     });
-
     res.cookie('refreshToken', newRefreshToken, {
       httpOnly: true,
+      secure: isProd,
       maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/',
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
     });
 
     return { message: 'Token refreshed successfully' };
   }
 
   async revokeRefreshToken(userId: string, refreshToken?: string) {
-    if (!refreshToken) {
+    if (!refreshToken || refreshToken.trim() === '') {
       throw new BadRequestException('No refresh token provided');
     }
 
@@ -185,7 +198,7 @@ export class AuthService {
     const match = await bcrypt.compare(refreshToken, session.refreshTokenHash);
     if (!match) {
       this.logger.warn(`Refresh token does not match for user ${userId}`);
-      throw new UnauthorizedException(`No active refresh token found for user ${userId}`);
+      throw new UnauthorizedException(`Invalid refresh token`);
     }
 
     session.revoked = true;

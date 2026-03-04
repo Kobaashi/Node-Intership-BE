@@ -5,8 +5,8 @@ import { UserSession } from 'src/db/entity/userSession.entity';
 import { UserService } from '../user/user.service';
 import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
+import * as crypto from 'crypto';
 import { AuthController } from './auth.controller';
-import { verify } from 'node:crypto';
 import { UnauthorizedException } from '@nestjs/common';
 
 const mockRepo = {
@@ -25,6 +25,10 @@ jest.mock('bcrypt', () => ({
 jest.mock('jsonwebtoken', () => ({
   sign: jest.fn(),
   verify: jest.fn(),
+}));
+
+jest.mock('crypto', () => ({
+  randomBytes: jest.fn().mockReturnValue({ toString: () => 'mocked-token' }),
 }));
 
 describe('AuthService', () => {
@@ -148,28 +152,32 @@ describe('login', () => {
 
 describe('refresh', () => {
   let service: AuthService;
-  let controller: AuthController;
 
   const mockUser = {
     id: '1',
     email: 'john.doe@example.com',
+    auth0Id: null,
   };
 
   const mockSession = {
-    user: mockUser,
+    userId: mockUser.id, // ✅ ОБОВ'ЯЗКОВО: service використовує session.userId
     refreshTokenHash: '',
     expiresAt: new Date(Date.now() + 1000 * 60 * 60),
     revoked: false,
+    createdAt: new Date(),
   };
 
-  const mockUserSessionRepository = {
+  // ✅ Використовуємо послідовне ім'я
+  const mockUserSessionRepo = {
     find: jest.fn(),
     save: jest.fn(),
+    create: jest.fn().mockImplementation((data) => data), // ✅ Мокаємо create
   };
 
   const mockUserService = {
     getUserByEmail: jest.fn(),
-    createUserFromAuth0: jest.fn(),
+    // ✅ Мокаємо метод, який реально викликається:
+    getUserByIdOrAuth0Id: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -177,18 +185,23 @@ describe('refresh', () => {
       controllers: [AuthController],
       providers: [
         AuthService,
-        { provide: getRepositoryToken(UserSession), useValue: mockRepo },
+        // ✅ Використовуємо правильний токен і мок
+        {
+          provide: getRepositoryToken(UserSession),
+          useValue: mockUserSessionRepo,
+        },
         { provide: UserService, useValue: mockUserService },
       ],
     }).compile();
 
     service = module.get<AuthService>(AuthService);
 
-    mockRepo.find.mockReset();
-    mockRepo.save.mockReset();
+    // ✅ Скидаємо правильні моки
+    mockUserSessionRepo.find.mockReset();
+    mockUserSessionRepo.save.mockReset();
     (bcrypt.compare as jest.Mock).mockReset();
     (bcrypt.hash as jest.Mock).mockReset();
-    (jwt.sign as jest.Mock).mockReset();
+    (crypto.randomBytes as jest.Mock).mockReset();
   });
 
   it('should define service', () => {
@@ -199,37 +212,35 @@ describe('refresh', () => {
     const mockRefreshToken = 'valid-refresh-token';
     const BCRYPT_SALT_ROUNDS = 10;
 
+    // ✅ Мокаємо bcrypt
     (bcrypt.compare as jest.Mock).mockResolvedValue(true);
     (bcrypt.hash as jest.Mock).mockResolvedValue('new-hash');
 
-    (jwt.sign as jest.Mock).mockReturnValue('access-token');
-    jest.spyOn(jwt, 'verify').mockImplementation(() => ({ email: mockUser.email }));
+    // ✅ Мокаємо crypto.randomBytes
+    (crypto.randomBytes as jest.Mock).mockReturnValue({
+      toString: () => 'new-refresh-token',
+    });
 
-    jest.spyOn(jwt, 'verify').mockImplementation(() => ({
-      user: { id: mockUser.id, email: mockUser.email },
-    }));
+    // ✅ Мокаємо generateAccessToken (якщо це окремий метод)
+    jest.spyOn(service as any, 'generateAccessToken').mockReturnValue('access-token');
 
-    mockUserService.getUserByEmail.mockResolvedValue(mockUser);
+    // ✅ КЛЮЧОВЕ: мокаємо getUserByIdOrAuth0Id, а не getUserByEmail!
+    mockUserService.getUserByIdOrAuth0Id.mockResolvedValue(mockUser);
 
+    // ✅ Готуємо хеш для mock session
     mockSession.refreshTokenHash = await bcrypt.hash(mockRefreshToken, BCRYPT_SALT_ROUNDS);
-    mockRepo.find.mockResolvedValue([mockSession]);
-    mockRepo.save.mockResolvedValue(mockSession);
 
-    const mockRes: any = {
-      cookie: jest.fn(),
-    };
+    // ✅ Мокаємо репозиторій
+    mockUserSessionRepo.find.mockResolvedValue([mockSession]);
+    mockUserSessionRepo.save.mockResolvedValue(mockSession);
 
-    const mockReq: any = {
-      cookies: { refreshToken: mockRefreshToken },
-    };
+    const mockRes: any = { cookie: jest.fn() };
+    const mockReq: any = { cookies: { refreshToken: mockRefreshToken } };
 
     const result = await service.refresh(mockReq, mockRes);
+
     expect(result).toEqual({ message: 'Token refreshed successfully' });
     expect(mockRes.cookie).toHaveBeenCalledTimes(2);
-    expect(mockRepo.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        refreshTokenHash: 'new-hash',
-      }),
-    );
+    expect(mockUserSessionRepo.save).toHaveBeenCalledTimes(2); // revoke old + save new
   });
 });

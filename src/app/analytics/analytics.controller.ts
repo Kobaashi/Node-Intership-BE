@@ -8,10 +8,12 @@ import {
   QuizDynamicsDto,
   UserIdParamDto,
 } from 'src/shared/dto/analytics/analytics.dto';
-import { RoleGuard } from 'src/shared/service/guard/role.guard';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
+import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
+import { Role } from 'src/shared/enum/role.enum';
 
 @ApiTags('Analytics')
 @ApiBearerAuth()
@@ -27,7 +29,8 @@ export class AnalyticsController {
   }
 
   @Get(':companyId/stats')
-  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @ApiOperation({ summary: 'Dynamic company (average score in days)' })
   async getCompanyStats(
     @Param('companyId') companyId: string,
@@ -37,7 +40,8 @@ export class AnalyticsController {
   }
 
   @Get(':companyId/users')
-  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @ApiOperation({ summary: 'List member in company wіth results' })
   async getCompanyUsers(
     @Param('companyId') companyId: string,
@@ -47,7 +51,8 @@ export class AnalyticsController {
   }
 
   @Get(':companyId/users/:userId')
-  @UseGuards(Jwt_Auth0Guard, RoleGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER, Role.ADMIN)
   @ApiOperation({ summary: 'Detail denamics specific member in company' })
   async getUserDetails(
     @Param('companyId') companyId: string,
