@@ -1,4 +1,11 @@
-import { ArrayMinSize, IsNotEmpty, IsString } from 'class-validator';
+import { ArrayMinSize, IsNotEmpty, IsString, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class OptionDto {
+  @IsString()
+  @IsNotEmpty()
+  text: string;
+}
 
 export class NewQuestionQuiz {
   @IsString()
@@ -10,5 +17,7 @@ export class NewQuestionQuiz {
   correctOptionId: string;
 
   @ArrayMinSize(2)
-  options: string[];
+  @ValidateNested({ each: true })
+  @Type(() => OptionDto)
+  options: OptionDto[];
 }
