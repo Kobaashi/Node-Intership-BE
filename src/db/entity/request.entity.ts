@@ -16,8 +16,7 @@ export class UserRequest extends Base {
   message: string;
 
   @Column({
-    type: 'enum',
-    enum: Status,
+    type: 'text',
     default: Status.PENDING,
   })
   status: Status;

@@ -7,6 +7,7 @@ import { UserService } from 'src/app/user/user.service';
 import { Role } from 'src/shared/enum/role.enum';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { send } from 'node:process';
+import { CompanyUserResponseDto } from 'src/shared/dto/company_user/company_userResponse.dto';
 
 @Injectable()
 export class CompanyUserService {
@@ -19,7 +20,7 @@ export class CompanyUserService {
     private readonly userService: UserService,
   ) {}
 
-  async createCompanyUser(userId: string, companyName: string) {
+  async createCompanyUser(userId: string, companyName: string): Promise<CompanyUserResponseDto> {
     const company = await this.companyService.getCompanyByName(userId, companyName);
 
     if (!company) {
@@ -51,10 +52,14 @@ export class CompanyUserService {
 
     const savedUserToCompany = await this.companyUserRepo.save(addUserToCompany);
 
-    return savedUserToCompany;
+    return {
+      user: savedUserToCompany.user,
+      company: savedUserToCompany.company,
+      role: savedUserToCompany.role,
+    };
   }
 
-  async updateMemberToAdmin(sendDto: SendDto, userId: string) {
+  async updateMemberToAdmin(sendDto: SendDto, userId: string): Promise<CompanyUserResponseDto> {
     const user = await this.userService.getUserByEmail(sendDto.userEmail);
 
     if (!user) {
@@ -87,10 +92,15 @@ export class CompanyUserService {
 
     const updatedToAdmin = await this.companyUserRepo.save(companyUser);
     this.logger.log(`User ${user.email} promoted to ADMIN in company ${company.name}`);
-    return updatedToAdmin;
+
+    return {
+      user: updatedToAdmin.user,
+      company: updatedToAdmin.company,
+      role: updatedToAdmin.role,
+    };
   }
 
-  async updateAdminToMember(sendDto: SendDto, userId: string) {
+  async updateAdminToMember(sendDto: SendDto, userId: string): Promise<CompanyUserResponseDto> {
     const user = await this.userService.getUserByEmail(sendDto.userEmail);
 
     if (!user) {
@@ -121,8 +131,13 @@ export class CompanyUserService {
 
     companyUser.role = Role.MEMBER;
 
-    const updatedToAdmin = await this.companyUserRepo.save(companyUser);
+    const updatedToMemeber = await this.companyUserRepo.save(companyUser);
     this.logger.log(`User ${user.email} demoted  to Member in company ${company.name}`);
-    return updatedToAdmin;
+
+    return {
+      user: updatedToMemeber.user,
+      company: updatedToMemeber.company,
+      role: updatedToMemeber.role,
+    };
   }
 }

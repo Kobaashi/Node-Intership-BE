@@ -21,7 +21,11 @@ import { Role } from 'src/shared/enum/role.enum';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { In, MoreThan, Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
-import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import {
+  CompleteQuizDto,
+  QuizCompletionResultDto,
+  QuizDeleteDto,
+} from 'src/shared/dto/quiz/complete_quiz.dto';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
@@ -272,8 +276,11 @@ export class QuizzesService {
     };
   }
 
-  async deleteQuiz(userId: string, quizId: string, companyName: string) {
-    if (!userId) throw new UnauthorizedException('You are not logged in');
+  async deleteQuiz(userId: string, quizId: string, companyName: string): Promise<QuizDeleteDto> {
+    if (!userId) {
+      this.logger.error('You are not login');
+      throw new UnauthorizedException('You are not login');
+    }
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
@@ -291,7 +298,7 @@ export class QuizzesService {
       throw new InternalServerErrorException('Failed to delete quiz');
     }
 
-    return { status: 'success', message: 'Quiz deleted' };
+    return { quiz, message: 'Quiz deleted' };
   }
 
   async completeQuiz(
@@ -300,10 +307,18 @@ export class QuizzesService {
     companyName: string,
     dto: CompleteQuizDto,
   ): Promise<QuizCompletionResultDto> {
-    if (!userId) throw new UnauthorizedException();
+    if (!userId) throw new UnauthorizedException('You are not logged in');
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
+
+    const companyUser = await this.companyUserRepo.findOne({
+      where: {
+        user: { id: user.id },
+        company: { name: companyName },
+      },
+    });
+    if (!companyUser) throw new NotFoundException('Such user is not in company');
 
     const company = await this.companyservice.getCompanyByName(userId, companyName);
     if (!company) throw new NotFoundException('Company not found');
@@ -379,12 +394,13 @@ export class QuizzesService {
     await this.quizCompleteRepo.save(completion);
     const completionId = completion.id;
 
-    user.totalQuestionsAnswered = (user.totalQuestionsAnswered || 0) + totalQuestions;
-    user.totalCorrectAnswers = (user.totalCorrectAnswers || 0) + correctCount;
-    user.overAllRating = user.totalQuestionsAnswered
-      ? user.totalCorrectAnswers / user.totalQuestionsAnswered
+    companyUser.totalQuestionsAnswered = (companyUser.totalQuestionsAnswered || 0) + totalQuestions;
+    companyUser.totalCorrectAnswers = (companyUser.totalCorrectAnswers || 0) + correctCount;
+    companyUser.overAllRating = companyUser.totalCorrectAnswers
+      ? companyUser.totalCorrectAnswers / companyUser.totalQuestionsAnswered
       : 0;
-    await this.userRepo.save(user);
+
+    await this.companyUserRepo.save(companyUser);
 
     await this.redisService.storeQuizAnswers({
       userId,
