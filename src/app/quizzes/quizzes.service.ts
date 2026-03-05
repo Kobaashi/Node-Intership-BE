@@ -31,6 +31,7 @@ import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
 import { RatingDto } from 'src/shared/dto/rating/rating.dto';
 import { RedisService } from 'src/shared/service/redis/redis.service';
+import { QuizAnswerRecord } from 'src/shared/interceptor/quiz.interface';
 
 @Injectable()
 export class QuizzesService {
@@ -327,7 +328,6 @@ export class QuizzesService {
       where: { id: quizId, company: { name: companyName } },
       relations: ['questions', 'questions.options'],
     });
-
     if (!quiz) throw new NotFoundException('Quiz not found');
 
     if (quiz.frequencyInDays > 0) {
@@ -354,21 +354,35 @@ export class QuizzesService {
 
     const optionMap = new Map(
       quiz.questions.flatMap((q) =>
-        q.options.map((o) => [o.id, { questionId: q.id, isCorrect: o.id === q.correctOptionId }]),
+        q.options.map((o) => [
+          o.id,
+          {
+            questionId: q.id,
+            questionText: q.question,
+            selectedOptionText: o.text,
+            isCorrect: o.id === q.correctOptionId,
+          },
+        ]),
       ),
     );
 
     const answeredQuestions = new Set<string>();
-    const answerRecords = dto.answers.map((ans) => {
+    const answerRecords: QuizAnswerRecord[] = dto.answers.map((ans) => {
       const data = optionMap.get(ans.selectedOptionId);
       if (!data) throw new BadRequestException('Invalid optionId');
       if (answeredQuestions.has(data.questionId)) {
         throw new BadRequestException('Duplicate answer for same question');
       }
       answeredQuestions.add(data.questionId);
+
+      const question = quiz.questions.find((q) => q.id === data.questionId);
+      const option = question?.options.find((o) => o.id === ans.selectedOptionId);
+
       return {
         questionId: data.questionId,
+        questionText: question?.question || '',
         selectedOptionId: ans.selectedOptionId,
+        selectedOptionText: option?.text || '',
         isCorrect: data.isCorrect,
       };
     });
@@ -390,6 +404,7 @@ export class QuizzesService {
       score,
       answers: answerRecords,
     });
+    await this.quizCompleteRepo.save(completion);
 
     await this.quizCompleteRepo.save(completion);
     const completionId = completion.id;
@@ -416,6 +431,10 @@ export class QuizzesService {
       this.getGlobalRating(userId),
     ]);
 
+    this.logger.debug(
+      '💾 Saving answers to DB:',
+      JSON.stringify(answerRecords.slice(0, 1), null, 2),
+    );
     return {
       quizId,
       totalQuestions,
