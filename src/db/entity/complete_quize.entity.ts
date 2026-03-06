@@ -3,12 +3,10 @@ import { User } from './user.entity';
 import { Quiz } from './quizzes.entity';
 import { Company } from './company.entity';
 import { QuizAnswerRecord } from 'src/shared/interceptor/quiz.interface';
+import { Base } from './base.entity';
 
 @Entity()
-export class QuizComplete {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class QuizComplete extends Base {
   @ManyToOne(() => User, { eager: true })
   user: User;
 

@@ -9,6 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { Quiz } from 'src/db/entity/quizzes.entity';
 
 export class QuizAnswerDto {
   @IsUUID()
@@ -58,6 +59,14 @@ export class QuizCompletionResultDto {
   @Min(0)
   @Max(1)
   globalRating: number;
+
+  @IsString()
+  message: string;
+}
+
+export class QuizDeleteDto {
+  @IsNotEmpty()
+  quiz: Quiz;
 
   @IsString()
   message: string;

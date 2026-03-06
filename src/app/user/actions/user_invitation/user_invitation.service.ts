@@ -13,6 +13,8 @@ import { Status } from 'src/shared/enum/status.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { Repository } from 'typeorm';
 import { CompanyUserService } from 'src/app/company/company_actions/company_user/company_user.service';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 
 @Injectable()
 export class UserInvitationService {
@@ -26,7 +28,11 @@ export class UserInvitationService {
     private readonly companyUserService: CompanyUserService,
   ) {}
 
-  async getUserInvitation(userId: string, page = 1, limit = 10) {
+  async getUserInvitation(
+    userId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<CompanyInvitation>> {
     const [invitations, total] = await this.companyInvitationRepo.findAndCount({
       relations: ['company', 'company.owner', 'user'],
       where: { user: { id: userId }, status: Status.PENDING },
@@ -44,7 +50,7 @@ export class UserInvitationService {
     return { data: filtered, total, page, limit };
   }
 
-  async acceptedInvitation(userId: string, sendDto: SendDto) {
+  async acceptedInvitation(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
@@ -89,14 +95,14 @@ export class UserInvitationService {
 
     return {
       invitation: updatedInvitation,
-      newMember,
+      newMember: newMember.user,
       userEmail: newMember.user.email,
       companyName: updatedInvitation.company.name,
       status: updatedInvitation.status,
     };
   }
 
-  async declinedInvitation(userId: string, sendDto: SendDto) {
+  async declinedInvitation(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },

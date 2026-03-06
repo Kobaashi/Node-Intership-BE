@@ -24,4 +24,5 @@ export class Company extends Base {
 
   @OneToMany(() => Quiz, (quiz) => quiz.company)
   quizzes: Quiz[];
+  data: Company | undefined;
 }
