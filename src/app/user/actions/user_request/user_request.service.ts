@@ -18,6 +18,8 @@ import { UserService } from '../../user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { RequestDeleteMemberDto } from 'src/shared/dto/request/request_response.dto';
 
 @Injectable()
 export class UserRequestService {
@@ -33,7 +35,11 @@ export class UserRequestService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async getUserRequests(userId: string, page = 1, limit = 10) {
+  async getUserRequests(
+    userId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<UserRequest>> {
     const [requests, total] = await this.userRequestRepo.findAndCount({
       relations: ['company', 'user'],
       where: { user: { id: userId } },
@@ -105,17 +111,6 @@ export class UserRequestService {
   }
 
   async cancelledRequest(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
-    if (!userId) {
-      this.logger.error('You are not logged in');
-      throw new UnauthorizedException('You are not logged in');
-    }
-
-    const user = await this.userService.getUserByIdOrAuth0Id(userId);
-    if (!user) {
-      this.logger.error('Such user dont exist');
-      throw new UnauthorizedException('Such user dont exist');
-    }
-
     const existing = await this.userRequestRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
@@ -147,15 +142,15 @@ export class UserRequestService {
       `Invitation to ${sendDto.companyName} for company ${sendDto.userEmail} cancelled by user ${userId}`,
     );
     return {
-      user: user,
-      userId: user.id,
+      user: updated.user,
+      userId: updated.user.id,
       userEmail: updated.user.email,
       companyName: updated.company.name,
       status: updated.status,
     };
   }
 
-  async leaveCompany(userId: string, sendDto: SendDto): Promise<ActionResponseDto> {
+  async leaveCompany(userId: string, sendDto: SendDto): Promise<RequestDeleteMemberDto> {
     const companyUser = await this.companyUserRepo.findOne({
       relations: ['company', 'user'],
       where: {
@@ -184,10 +179,7 @@ export class UserRequestService {
     this.logger.log(`User ${companyUser.user.email} left company ${companyUser.company.name}`);
     return {
       user: companyUser.user,
-      userId: companyUser.user.id,
-      userEmail: companyUser.user.email,
-      companyName: companyUser.company.name,
-      status: Status.LEFT,
+      company: companyUser.company,
       message: 'You have successfully left the company',
     };
   }

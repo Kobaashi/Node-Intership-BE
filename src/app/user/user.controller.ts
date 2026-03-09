@@ -20,6 +20,8 @@ import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { Pagination } from 'src/shared/service/decorator/parination.decorator';
+import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
 @ApiTags('User')
 @Controller('user')
@@ -33,14 +35,11 @@ export class UserController {
   @ApiOperation({ summary: 'Get all users with pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  async getAllPaginationUsers(
-    @Query('page') page = 1,
-    @Query('limit') limit = 5,
-  ): Promise<{
+  async getAllPaginationUsers(@Pagination() pagination: QueryPagination): Promise<{
     users: { data: UserResponse[]; total: number; page: number; limit: number };
     message: string;
   }> {
-    const users = await this.userService.getUsers(page, limit);
+    const users = await this.userService.getUsers(pagination.page, pagination.limit);
 
     return {
       users: users,

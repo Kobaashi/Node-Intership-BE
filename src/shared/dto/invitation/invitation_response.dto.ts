@@ -34,6 +34,9 @@ export class ActionResponseDto {
   request?: InvitationDto;
 
   @IsOptional()
+  newMember?: User;
+
+  @IsOptional()
   newMemberEmail?: string;
 
   @IsOptional()

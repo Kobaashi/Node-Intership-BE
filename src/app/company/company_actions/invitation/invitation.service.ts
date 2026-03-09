@@ -10,6 +10,7 @@ import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response
 import { Company } from 'src/db/entity/company.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { use } from 'passport';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
 
 @Injectable()
 export class InvitationService {
@@ -25,7 +26,11 @@ export class InvitationService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async getCompanyInvitation(ownerId: string, page = 1, limit = 10) {
+  async getCompanyInvitation(
+    ownerId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<CompanyInvitation>> {
     const ownCompany = await this.companyRepo.find({
       where: { owner: { id: ownerId } },
     });
@@ -103,7 +108,7 @@ export class InvitationService {
     };
   }
 
-  async cancelledInvitation(ownerId: string, sendDto: SendDto) {
+  async cancelledInvitation(ownerId: string, sendDto: SendDto): Promise<ActionResponseDto> {
     const existing = await this.companyInvitationRepo.findOne({
       where: {
         user: { email: sendDto.userEmail },
