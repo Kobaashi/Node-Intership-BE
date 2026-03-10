@@ -21,13 +21,18 @@ import { Role } from 'src/shared/enum/role.enum';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { In, MoreThan, Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
-import { CompleteQuizDto, QuizCompletionResultDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import {
+  CompleteQuizDto,
+  QuizCompletionResultDto,
+  QuizDeleteDto,
+} from 'src/shared/dto/quiz/complete_quiz.dto';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
 import { RatingDto } from 'src/shared/dto/rating/rating.dto';
 import { RedisService } from 'src/shared/service/redis/redis.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { QuizAnswerRecord } from 'src/shared/interceptor/quiz.interface';
 
 @Injectable()
 export class QuizzesService {
@@ -288,8 +293,11 @@ export class QuizzesService {
     return resposnse;
   }
 
-  async deleteQuiz(userId: string, quizId: string, companyName: string) {
-    if (!userId) throw new UnauthorizedException('You are not logged in');
+  async deleteQuiz(userId: string, quizId: string, companyName: string): Promise<QuizDeleteDto> {
+    if (!userId) {
+      this.logger.error('You are not login');
+      throw new UnauthorizedException('You are not login');
+    }
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
@@ -312,7 +320,7 @@ export class QuizzesService {
       throw new InternalServerErrorException('Failed to delete quiz');
     }
 
-    return { status: 'success', message: 'Quiz deleted' };
+    return { quiz, message: 'Quiz deleted' };
   }
 
   async completeQuiz(
@@ -321,10 +329,18 @@ export class QuizzesService {
     companyName: string,
     dto: CompleteQuizDto,
   ): Promise<QuizCompletionResultDto> {
-    if (!userId) throw new UnauthorizedException();
+    if (!userId) throw new UnauthorizedException('You are not logged in');
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
     if (!user) throw new NotFoundException('User not found');
+
+    const companyUser = await this.companyUserRepo.findOne({
+      where: {
+        user: { id: user.id },
+        company: { name: companyName },
+      },
+    });
+    if (!companyUser) throw new NotFoundException('Such user is not in company');
 
     const company = await this.companyservice.getCompanyByName(userId, companyName);
     if (!company) throw new NotFoundException('Company not found');
@@ -333,7 +349,6 @@ export class QuizzesService {
       where: { id: quizId, company: { name: companyName } },
       relations: ['questions', 'questions.options'],
     });
-
     if (!quiz) throw new NotFoundException('Quiz not found');
 
     if (quiz.frequencyInDays > 0) {
@@ -360,21 +375,35 @@ export class QuizzesService {
 
     const optionMap = new Map(
       quiz.questions.flatMap((q) =>
-        q.options.map((o) => [o.id, { questionId: q.id, isCorrect: o.id === q.correctOptionId }]),
+        q.options.map((o) => [
+          o.id,
+          {
+            questionId: q.id,
+            questionText: q.question,
+            selectedOptionText: o.text,
+            isCorrect: o.id === q.correctOptionId,
+          },
+        ]),
       ),
     );
 
     const answeredQuestions = new Set<string>();
-    const answerRecords = dto.answers.map((ans) => {
+    const answerRecords: QuizAnswerRecord[] = dto.answers.map((ans) => {
       const data = optionMap.get(ans.selectedOptionId);
       if (!data) throw new BadRequestException('Invalid optionId');
       if (answeredQuestions.has(data.questionId)) {
         throw new BadRequestException('Duplicate answer for same question');
       }
       answeredQuestions.add(data.questionId);
+
+      const question = quiz.questions.find((q) => q.id === data.questionId);
+      const option = question?.options.find((o) => o.id === ans.selectedOptionId);
+
       return {
         questionId: data.questionId,
+        questionText: question?.question || '',
         selectedOptionId: ans.selectedOptionId,
+        selectedOptionText: option?.text || '',
         isCorrect: data.isCorrect,
       };
     });
@@ -396,16 +425,18 @@ export class QuizzesService {
       score,
       answers: answerRecords,
     });
+    await this.quizCompleteRepo.save(completion);
 
     await this.quizCompleteRepo.save(completion);
     const completionId = completion.id;
 
-    user.totalQuestionsAnswered = (user.totalQuestionsAnswered || 0) + totalQuestions;
-    user.totalCorrectAnswers = (user.totalCorrectAnswers || 0) + correctCount;
-    user.overAllRating = user.totalQuestionsAnswered
-      ? user.totalCorrectAnswers / user.totalQuestionsAnswered
+    companyUser.totalQuestionsAnswered = (companyUser.totalQuestionsAnswered || 0) + totalQuestions;
+    companyUser.totalCorrectAnswers = (companyUser.totalCorrectAnswers || 0) + correctCount;
+    companyUser.overAllRating = companyUser.totalCorrectAnswers
+      ? companyUser.totalCorrectAnswers / companyUser.totalQuestionsAnswered
       : 0;
-    await this.userRepo.save(user);
+
+    await this.companyUserRepo.save(companyUser);
 
     await this.redisService.storeQuizAnswers({
       userId,
@@ -421,6 +452,10 @@ export class QuizzesService {
       this.getGlobalRating(userId),
     ]);
 
+    this.logger.debug(
+      '💾 Saving answers to DB:',
+      JSON.stringify(answerRecords.slice(0, 1), null, 2),
+    );
     return {
       quizId,
       totalQuestions,
