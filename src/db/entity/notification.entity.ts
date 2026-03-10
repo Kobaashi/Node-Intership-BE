@@ -1,11 +1,9 @@
 import { NotificationCategory, NotificationType } from 'src/shared/enum/notification.enum';
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Base } from './base.entity';
 
 @Entity()
-export class Notification {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
-
+export class Notification extends Base {
   @Column()
   userId: string;
 
@@ -34,7 +32,4 @@ export class Notification {
 
   @Column({ type: 'enum', enum: NotificationCategory, enumName: 'notification_category_enum' })
   category: NotificationCategory;
-
-  @CreateDateColumn()
-  createdAt: Date;
 }
