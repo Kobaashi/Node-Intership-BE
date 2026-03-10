@@ -8,9 +8,11 @@ import { UserService } from 'src/app/user/user.service';
 import { CompanyService } from 'src/app/company/company.service';
 import { Status } from 'src/shared/enum/status.enum';
 import { NotFoundException, ConflictException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 describe('InvitationService', () => {
   let service: InvitationService;
+  let eventEmitter: EventEmitter2;
 
   let invitationRepoMock: any;
   let companyRepoMock: any;
@@ -55,10 +57,24 @@ describe('InvitationService', () => {
         { provide: getRepositoryToken(Company), useValue: companyRepoMock },
         { provide: UserService, useValue: userServiceMock },
         { provide: CompanyService, useValue: companyServiceMock },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<InvitationService>(InvitationService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   it('should be defined', () => {
@@ -122,20 +138,48 @@ describe('InvitationService', () => {
 
     it('should create and save invitation successfully', async () => {
       const mockUser = { id: 'user1', email: 'test@test.com' };
-      const mockCompany = { id: 'company1', name: 'ABC' };
+      const mockCompany = {
+        id: 'company1',
+        name: 'ABC',
+        owner: { id: 'ownerId' },
+      };
 
       userServiceMock.getUserByEmail.mockResolvedValue(mockUser);
       companyServiceMock.getCompanyByName.mockResolvedValue(mockCompany);
       invitationRepoMock.findOne.mockResolvedValue(null);
-      invitationRepoMock.create.mockImplementation((dto) => dto);
-      invitationRepoMock.save.mockImplementation((inv) => Promise.resolve(inv));
+
+      invitationRepoMock.create.mockImplementation((dto) => ({
+        id: 'inv-123',
+        ...dto,
+        user: mockUser,
+        company: mockCompany,
+        status: Status.PENDING,
+      }));
+
+      invitationRepoMock.save.mockImplementation((inv) =>
+        Promise.resolve({
+          ...inv,
+          id: inv.id || 'inv-123',
+          user: mockUser,
+          company: mockCompany,
+        }),
+      );
 
       const result = await service.sendInvitation('ownerId', {
         userEmail: 'test@test.com',
         companyName: 'ABC',
       });
 
+      expect(eventEmitter.emit).toHaveBeenCalledWith('company.send.invitation', {
+        userId: mockUser.id,
+        initiatorId: mockCompany.owner.id,
+        referenceId: 'inv-123',
+        companyName: mockCompany.name,
+        text: `Company "${mockCompany.name}" invite you.`,
+      });
+
       expect(result).toEqual({
+        userId: 'user1',
         userEmail: 'test@test.com',
         companyName: 'ABC',
         status: Status.PENDING,

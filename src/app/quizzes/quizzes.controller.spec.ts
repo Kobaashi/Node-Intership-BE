@@ -12,6 +12,7 @@ import { PaginationService } from 'src/shared/service/pagination/pagination.serv
 import { UserService } from '../user/user.service';
 import { CompanyService } from '../company/company.service';
 import { RedisService } from 'src/shared/service/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Role } from 'src/shared/enum/role.enum';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
@@ -90,6 +91,24 @@ describe('QuizzesController', () => {
         {
           provide: RedisService,
           useValue: createRedisServiceMock(),
+        },
+        {
+          provide: RedisService,
+          useValue: {
+            get: jest.fn(),
+            set: jest.fn().mockResolvedValue(true),
+            del: jest.fn(),
+            storeQuizAnswers: jest.fn().mockResolvedValue(true),
+          },
+        },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            off: jest.fn(),
+          },
         },
       ],
     }).compile();

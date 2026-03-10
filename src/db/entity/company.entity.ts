@@ -19,7 +19,7 @@ export class Company extends Base {
   @Column({ type: 'enum', enum: ['hidden', 'visible'], default: 'visible' })
   visible: 'hidden' | 'visible';
 
-  @OneToMany(() => CompanyUser, (cu) => cu.user)
+  @OneToMany(() => CompanyUser, (cu) => cu.company)
   companyUsers: CompanyUser[];
 
   @OneToMany(() => Quiz, (quiz) => quiz.company)

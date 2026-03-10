@@ -1,14 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { Response } from 'express';
-
 import { ExportDataController } from './export-data.controller';
-import { ExportDataService } from './export-data.service';
-import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { ExportQuizDataDto } from 'src/shared/dto/export/export_quiz.dto';
 import { ExportFormat } from 'src/shared/enum/export.enum';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { ExportDataService } from './export-data.service';
+import { CompanyUser } from 'src/db/entity/company_user.entity';
 
 const createRedisClientMock = () => ({
   keys: jest.fn().mockResolvedValue([]),

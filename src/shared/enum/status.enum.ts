@@ -4,4 +4,6 @@ export enum Status {
   DECLINED = 'declined',
   REJECTED = 'rejected',
   CANCELED = 'canceled',
+  FIRED = 'fired',
+  LEFT = 'left',
 }

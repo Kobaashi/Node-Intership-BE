@@ -17,6 +17,7 @@ import { Repository } from 'typeorm';
 import { UserService } from '../../user.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { RequestDeleteMemberDto } from 'src/shared/dto/request/request_response.dto';
 
@@ -31,6 +32,7 @@ export class UserRequestService {
     private readonly companyUserRepo: Repository<CompanyUser>,
     private readonly userService: UserService,
     private readonly companyService: CompanyService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getUserRequests(
@@ -89,7 +91,19 @@ export class UserRequestService {
 
     const saved = await this.userRequestRepo.save(invitation);
 
+    this.eventEmitter.emit('user.send.request', {
+      userId: saved.user.id,
+      initiatorId: saved.company.owner.id,
+      referenceId: saved.id,
+      companyName: saved.company.name,
+      userFirstName: saved.user.firstName,
+      userSecondName: saved.user.secondName,
+      text: `User ${saved.user.firstName} ${saved.user.secondName} send request to your company ${saved.company.name}`,
+    });
+
     return {
+      user: user,
+      userId: user.id,
       userEmail: saved.user.email,
       companyName: saved.company.name,
       status: saved.status,
@@ -114,10 +128,22 @@ export class UserRequestService {
     existing.status = Status.CANCELED;
     const updated = await this.userRequestRepo.save(existing);
 
+    this.eventEmitter.emit('user.cancel.request', {
+      userId: updated.user.id,
+      initiatorId: updated.company.owner.id,
+      referenceId: updated.id,
+      companyName: updated.company.name,
+      userFirstName: updated.user.firstName,
+      userSecondName: updated.user.secondName,
+      text: `User ${updated.user.firstName} ${updated.user.secondName} cancel request to your company ${updated.company.name}`,
+    });
+
     this.logger.log(
       `Invitation to ${sendDto.companyName} for company ${sendDto.userEmail} cancelled by user ${userId}`,
     );
     return {
+      user: updated.user,
+      userId: updated.user.id,
       userEmail: updated.user.email,
       companyName: updated.company.name,
       status: updated.status,
@@ -139,6 +165,16 @@ export class UserRequestService {
     }
 
     await this.companyUserRepo.softDelete(companyUser.id);
+
+    this.eventEmitter.emit('user.leave', {
+      userId: companyUser.user.id,
+      initiatorId: companyUser.company.owner.id,
+      referenceId: companyUser.company.id,
+      companyName: companyUser.company.name,
+      userFirstName: companyUser.user.firstName,
+      userSecondName: companyUser.user.secondName,
+      text: `User leave your company ${companyUser.company.name}`,
+    });
 
     this.logger.log(`User ${companyUser.user.email} left company ${companyUser.company.name}`);
     return {

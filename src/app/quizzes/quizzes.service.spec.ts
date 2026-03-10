@@ -7,6 +7,7 @@ import {
   BadRequestException,
   ConflictException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { QuizzesService } from './quizzes.service';
 import { Quiz, QuizQuestion, QuizAnswerOption } from 'src/db/entity/quizzes.entity';
@@ -141,6 +142,7 @@ describe('QuizzesService', () => {
   let userService: UserService;
   let companyService: CompanyService;
   let redisService: RedisService;
+  let eventEmitter: EventEmitter2;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -149,8 +151,10 @@ describe('QuizzesService', () => {
         {
           provide: getRepositoryToken(Quiz),
           useValue: {
-            create: jest.fn(),
-            save: jest.fn((entity) => Promise.resolve({ ...entity, id: entity.id || 'quiz-123' })),
+            create: jest.fn((dto) => ({ ...dto })),
+            save: jest.fn((entities) =>
+              Promise.resolve(Array.isArray(entities) ? entities : [entities]),
+            ),
             findOne: jest.fn(),
             find: jest.fn(),
             softRemove: jest.fn(),
@@ -224,6 +228,7 @@ describe('QuizzesService', () => {
     userService = module.get<UserService>(UserService);
     companyService = module.get<CompanyService>(CompanyService);
     redisService = module.get<RedisService>(RedisService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
   });
 
   afterEach(() => {
@@ -301,12 +306,20 @@ describe('QuizzesService', () => {
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (companyUserRepo.findOne as jest.Mock).mockResolvedValue(mockCompanyUser);
 
-      (quizRepo.create as jest.Mock).mockReturnValue({
-        ...mockQuizBase,
+      (quizRepo.create as jest.Mock).mockImplementation((dto) => ({
+        id: 'quiz-123',
+        ...dto,
+        company: mockCompany,
+        createdBy: mockUser,
+        questions: [],
+      }));
+
+      (quizRepo.save as jest.Mock).mockResolvedValue({
+        id: 'quiz-123',
         title: newQuizDto.title,
         description: newQuizDto.description,
         frequencyInDays: newQuizDto.frequencyInDays,
-        company: mockCompanyUser.company,
+        company: mockCompany,
         createdBy: mockUser,
         questions: newQuizDto.question.map((q) => ({
           question: q.question,
@@ -318,7 +331,6 @@ describe('QuizzesService', () => {
         })),
       });
 
-      (quizRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
       (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
       (quizAnswerOptionRepo.save as jest.Mock).mockResolvedValue(
@@ -328,6 +340,7 @@ describe('QuizzesService', () => {
       const result = await service.createQuiz(userId, companyName, newQuizDto);
 
       expect(userService.getUserByIdOrAuth0Id).toHaveBeenCalledWith(userId);
+
       expect(companyUserRepo.findOne).toHaveBeenCalledWith({
         where: {
           user: { id: userId },
@@ -341,12 +354,13 @@ describe('QuizzesService', () => {
         expect.objectContaining({
           title: newQuizDto.title,
           description: newQuizDto.description,
-          company: mockCompanyUser.company,
+          company: mockCompany,
           createdBy: mockUser,
         }),
       );
 
       expect(quizRepo.save).toHaveBeenCalledTimes(1);
+
       expect(result).toEqual({
         id: mockQuizWithRelations.id,
         title: mockQuizWithRelations.title,
@@ -357,7 +371,10 @@ describe('QuizzesService', () => {
           id: q.id,
           question: q.question,
           correctOptionId: q.correctOptionId,
-          options: q.options.map((o: any) => ({ id: o.id, text: o.text })),
+          options: q.options.map((o: any) => ({
+            id: o.id,
+            text: o.text,
+          })),
         })),
         message: 'Quiz successfully created',
       });
@@ -382,6 +399,11 @@ describe('QuizzesService', () => {
         ],
       });
       (quizRepo.save as jest.Mock).mockResolvedValue({ id: 'quiz-123' });
+
+      (quizAnswerOptionRepo.save as jest.Mock).mockResolvedValue([
+        { id: 'opt-1', text: 'Language' },
+      ]);
+
       (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
 
       await expect(service.createQuiz(userId, companyName, newQuizDto)).rejects.toThrow(
@@ -406,7 +428,7 @@ describe('QuizzesService', () => {
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
       (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
       (quizRepo.save as jest.Mock).mockImplementation((entity) =>
-        Promise.resolve({ ...entity, id: entity.id || 'quiz-123' }),
+        Promise.resolve({ ...entity, id: entity?.id || 'quiz-123' }),
       );
       (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
       (quizRepo.findOne as jest.Mock)
@@ -513,6 +535,7 @@ describe('QuizzesService', () => {
       (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
       (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
       (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
       const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
 
@@ -533,6 +556,15 @@ describe('QuizzesService', () => {
       );
       expect(quizCompleteRepo.save).toHaveBeenCalled();
       expect(userRepo.save).toHaveBeenCalled();
+
+      expect(redisService.storeQuizAnswers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId,
+          quizId,
+          completionId: mockQuizComplete.id,
+        }),
+      );
+
       expect(result).toEqual({
         quizId,
         totalQuestions: 2,
@@ -564,6 +596,7 @@ describe('QuizzesService', () => {
       (quizCompleteRepo.create as jest.Mock).mockReturnValue(partialCompletion);
       (quizCompleteRepo.save as jest.Mock).mockResolvedValue(partialCompletion);
       (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
       const result = await service.completeQuiz(userId, quizId, companyName, partialAnswersDto);
 
@@ -613,6 +646,7 @@ describe('QuizzesService', () => {
       (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
       (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
       (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
       const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
       expect(result.message).toBe('Quiz completed successfully');
@@ -639,7 +673,6 @@ describe('QuizzesService', () => {
         service.completeQuiz(userId, quizId, companyName, incompleteDto),
       ).rejects.toThrow(BadRequestException);
     });
-
     it('should update user statistics after completion', async () => {
       const userWithStats = { ...mockUser, totalQuestionsAnswered: 0, totalCorrectAnswers: 0 };
       (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(userWithStats);
@@ -651,6 +684,7 @@ describe('QuizzesService', () => {
         totalCorrectAnswers: 2,
         overAllRating: 1,
       });
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
       await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
 
@@ -669,6 +703,7 @@ describe('QuizzesService', () => {
       (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
       (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
       (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
       const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
       expect(quizCompleteRepo.findOne).not.toHaveBeenCalled();

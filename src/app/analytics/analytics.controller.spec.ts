@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsService } from './analytics.service';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
@@ -13,6 +12,13 @@ import { RoleGuard } from 'src/shared/service/guard/role.guard';
 describe('AnalyticsController', () => {
   let controller: AnalyticsController;
   let analyticsService: AnalyticsService;
+
+  const mockAnalyticsService = {
+    getUserPersonalAnalytics: jest.fn(),
+    getCompanyUsersAnalytics: jest.fn(),
+    getCompanyOverallDynamics: jest.fn(),
+    getUserDetailsForAdmin: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({

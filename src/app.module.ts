@@ -21,6 +21,9 @@ import { ExportDataController } from './app/export-data/export-data.controller';
 import { ExportDataModule } from './app/export-data/export-data.module';
 import { AnalyticsController } from './app/analytics/analytics.controller';
 import { AnalyticsModule } from './app/analytics/analytics.module';
+import { NotificationModule } from './app/notification/notification.module';
+import { NotificationController } from './app/notification/notification.controller';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
@@ -40,8 +43,16 @@ import { AnalyticsModule } from './app/analytics/analytics.module';
     RatingModule,
     ExportDataModule,
     AnalyticsModule,
+    NotificationModule,
+    EventEmitterModule.forRoot(),
   ],
-  controllers: [AppController, RatingController, ExportDataController, AnalyticsController],
+  controllers: [
+    AppController,
+    RatingController,
+    ExportDataController,
+    AnalyticsController,
+    NotificationController,
+  ],
   providers: [AppService, ResponsesService],
 })
 export class AppModule {}

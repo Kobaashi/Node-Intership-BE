@@ -12,6 +12,10 @@ export class InvitationDto {
 }
 
 export class ActionResponseDto {
+  @IsString()
+  @IsOptional()
+  userId?: string;
+
   @IsEmail()
   @IsString()
   @IsNotEmpty()
@@ -27,6 +31,9 @@ export class ActionResponseDto {
   invitation?: InvitationDto;
 
   @IsOptional()
+  request?: InvitationDto;
+
+  @IsOptional()
   newMember?: User;
 
   @IsOptional()
@@ -34,4 +41,11 @@ export class ActionResponseDto {
 
   @IsOptional()
   newMemberRole?: Role;
+
+  @IsOptional()
+  user?: User;
+
+  @IsString()
+  @IsOptional()
+  message?: string;
 }

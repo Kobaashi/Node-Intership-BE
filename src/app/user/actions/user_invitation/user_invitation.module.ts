@@ -13,5 +13,6 @@ import { CompanyUserModule } from 'src/app/company/company_actions/company_user/
   imports: [TypeOrmModule.forFeature([CompanyUser, CompanyInvitation]), CompanyUserModule],
   controllers: [UserInvitationController],
   providers: [UserInvitationService],
+  exports: [UserInvitationService],
 })
 export class UserInvitationModule {}

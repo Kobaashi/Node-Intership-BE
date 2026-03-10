@@ -31,6 +31,7 @@ import { CompanyService } from '../company/company.service';
 import { User } from 'src/db/entity/user.entity';
 import { RatingDto } from 'src/shared/dto/rating/rating.dto';
 import { RedisService } from 'src/shared/service/redis/redis.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { QuizAnswerRecord } from 'src/shared/interceptor/quiz.interface';
 
 @Injectable()
@@ -54,6 +55,7 @@ export class QuizzesService {
     private readonly userService: UserService,
     private readonly companyservice: CompanyService,
     private readonly redisService: RedisService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async getQuizzes(
@@ -158,6 +160,12 @@ export class QuizzesService {
       relations: ['questions', 'questions.options', 'company'],
     });
 
+    this.eventEmitter.emit('quiz.created', {
+      quiz: quizWithRelations,
+      companyId: quizWithRelations?.company.id,
+      createdById: userId,
+    });
+
     if (!quizWithRelations) {
       throw new NotFoundException('Quiz not found after creation');
     }
@@ -258,7 +266,7 @@ export class QuizzesService {
 
     if (!quizWithRelations) throw new NotFoundException('Quiz not found after update');
 
-    return {
+    const resposnse = {
       id: quizWithRelations.id,
       title: quizWithRelations.title,
       description: quizWithRelations.description,
@@ -275,6 +283,14 @@ export class QuizzesService {
       })),
       message: 'Quiz successfully updated',
     };
+
+    this.eventEmitter.emit('quiz.updated', {
+      quiz: quizWithRelations,
+      companyId: quizWithRelations.company.id,
+      updatedById: userId,
+    });
+
+    return resposnse;
   }
 
   async deleteQuiz(userId: string, quizId: string, companyName: string): Promise<QuizDeleteDto> {
@@ -293,6 +309,11 @@ export class QuizzesService {
     if (!quiz) throw new NotFoundException('Quiz not found');
 
     try {
+      this.eventEmitter.emit('quiz.deleted', {
+        quiz,
+        companyId: quiz.company.id,
+        deletedById: userId,
+      });
       await this.quizRepo.softRemove(quiz);
     } catch (err) {
       this.logger.error('Error deleting quiz:', err);
