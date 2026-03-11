@@ -1,4 +1,6 @@
-version: '3.8'
+# ❌ Видаліть застарілий version:
+# version: '3.8'  ← видалити цей рядок
+
 services:
   app:
     build:
@@ -8,14 +10,20 @@ services:
       - '3001:3001'
     volumes:
       - .:/app
+      - /app/node_modules # ✅ Щоб не перезаписувати node_modules з хоста
     env_file:
-      - .env
+      - .env # ✅ Тепер завантажить development config
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy # ✅ Чекає на готовність БД
+      redis:
+        condition: service_healthy
     command: sh -c "yarn start:dev"
+    networks:
+      - app-network
 
   postgres:
-    image: postgres:latest
+    image: postgres:15-alpine # ✅ Конкретна версія
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -23,7 +31,14 @@ services:
     ports:
       - '5432:5432'
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql/data # ✅ ДОДАНО /data
+    healthcheck: # ✅ Для depends_on: condition: service_healthy
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
 
   redis:
     image: redis:7-alpine
@@ -32,6 +47,18 @@ services:
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+# ✅ Явно оголошуємо мережу
+networks:
+  app-network:
+    driver: bridge
 
 volumes:
   postgres_data:

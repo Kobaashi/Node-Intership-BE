@@ -242,11 +242,13 @@ describe('RequestService', () => {
       expect(result).toEqual(
         expect.objectContaining({
           message: 'User removed successfully by owner',
-          userEmail: 'user@test.com',
-          companyName: 'ABC',
-          status: Status.FIRED,
+          user: expect.objectContaining({ email: 'user@test.com' }),
+          company: expect.objectContaining({ name: 'ABC' }),
         }),
       );
+
+      expect(result.user.id).toBe('user1');
+      expect(result.company.id).toBe('company1');
     });
   });
 });

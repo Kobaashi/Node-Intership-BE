@@ -10,7 +10,7 @@ export class Auth0Strategy extends PassportStrategy(Strategy, 'auth0') {
   constructor(private readonly userService: UserService) {
     const jwksUri = process.env.JWKSURI;
     const audience = process.env.AUDIENCE;
-    const issuer = process.env.ISSUER!;
+    const issuer = process.env.ISSUER;
 
     if (!jwksUri) {
       throw new Error('jwksUri is not defined');

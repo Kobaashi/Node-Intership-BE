@@ -20,8 +20,9 @@ import {
   PaginatedCompanyResponse,
   SingleCompanyResponse,
 } from 'src/shared/dto/company/company_response.dto';
-import { Company } from 'src/db/entity/company.entity';
-import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
+import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
+import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
+import { Role } from 'src/shared/enum/role.enum';
 import { Pagination } from 'src/shared/service/decorator/parination.decorator';
 import type { QueryPagination } from 'src/shared/interface/pagination.interface';
 
@@ -92,7 +93,8 @@ export class CompanyController {
     };
   }
 
-  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER)
   @Post('update/:name')
   @ApiOperation({ summary: 'Updating company' })
   @ApiBody({ type: CompanyDto })
@@ -109,7 +111,8 @@ export class CompanyController {
     };
   }
 
-  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER)
   @Post('update/visibility/:name')
   async updateVisibility(
     @Body() updateData: CompanyDto,
@@ -123,7 +126,8 @@ export class CompanyController {
     };
   }
 
-  @UseGuards(Jwt_Auth0Guard, OwnerGuard)
+  @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
+  @CompanyRoles(Role.OWNER)
   @Delete('delete/:name')
   @ApiOperation({ summary: 'Deleting company' })
   @ApiBody({ type: CompanyDto })

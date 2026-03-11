@@ -210,8 +210,14 @@ describe('updateCompany', () => {
 
     const updatedCompany = await service.updateCompany(mockCompany.name, companyDto);
 
-    expect(updatedCompany.name).toBe(companyDto.name);
-    expect(updatedCompany.description).toBe(companyDto.description);
+    expect(updatedCompany.data).toBeDefined();
+
+    if (!updatedCompany.data) {
+      throw new Error('Company data not returned');
+    }
+
+    expect(updatedCompany.data.name).toBe(companyDto.name);
+    expect(updatedCompany.data.description).toBe(companyDto.description);
 
     expect(mockCompanyRepo.save).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -279,7 +285,10 @@ describe('deleteCompany', () => {
 
     const result = await service.deleteCompany(mockCompany.name);
 
-    expect(result).toEqual(mockCompany);
+    expect(result).toEqual({
+      message: 'Successfully deleted company',
+      data: mockCompany,
+    });
     expect(mockCompanyRepo.softDelete).toHaveBeenCalledWith({ id: mockCompany.id });
     expect(mockCompanyRepo.findOne).toHaveBeenCalledWith({ where: { name: mockCompany.name } });
   });

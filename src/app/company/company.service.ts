@@ -14,6 +14,7 @@ import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Role } from 'src/shared/enum/role.enum';
+import { isUUID, IsUUID } from 'class-validator';
 
 @Injectable()
 export class CompanyService {

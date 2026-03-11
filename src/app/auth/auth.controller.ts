@@ -55,16 +55,12 @@ export class AuthController {
 
   @UseGuards(Jwt_Auth0Guard)
   @Post('logout')
-  @ApiOperation({ summary: 'Logout' })
-  @ApiResponse({
-    status: 200,
-    description: 'Successfully logout.',
-  })
   async logout(
     @CurrentUser() user: UserFromJwt,
     @Res({ passthrough: true }) res: express.Response,
   ) {
     await this.authService.revokeRefreshToken(user.id, user.refreshToken);
     this.authService.logout(res);
+    return { message: 'Logged out successfully' };
   }
 }

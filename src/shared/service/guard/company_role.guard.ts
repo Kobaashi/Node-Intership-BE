@@ -31,10 +31,16 @@ export class CompanyRoleGuard implements CanActivate {
 
     const req = ctx.switchToHttp().getRequest();
     const user = req.user;
-    const companyId = req.params.id;
+
+    const companyName = req.params.name || req.params.companyName || req.params.id;
+
+    if (!companyName) {
+      this.logger.error(`Company name not found in request params`);
+      throw new ForbiddenException('Company name is required');
+    }
 
     const where: any = {
-      company: { id: companyId },
+      company: { name: companyName },
       user: { id: user.id },
     };
 
@@ -44,11 +50,12 @@ export class CompanyRoleGuard implements CanActivate {
 
     const companyUser = await this.companyUserRepo.findOne({
       where,
+      relations: ['company'],
     });
 
     if (!companyUser) {
-      this.logger.error(`User ${user.id} has no access to company ${companyId}`);
-      throw new ForbiddenException('No access to this company');
+      this.logger.error(`User ${user.id} has no access to company ${companyName}`);
+      throw new ForbiddenException(`No access to company ${companyName}`);
     }
 
     return true;

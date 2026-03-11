@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -85,6 +86,7 @@ export class QuizzesController {
   @UseGuards(Jwt_Auth0Guard, CompanyRoleGuard)
   @CompanyRoles(Role.OWNER, Role.ADMIN, Role.MEMBER)
   @Post(':companyName/:quizId/complete')
+  @HttpCode(200)
   async completeQuiz(
     @CurrentUser() user: UserFromJwt,
     @Param('quizId') quizId: string,

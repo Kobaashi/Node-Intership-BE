@@ -122,15 +122,17 @@ describe('UserInvitationService', () => {
 
     it('should accept invitation and create new member', async () => {
       const invitation = {
-        user: { id: 'user1', email: 'a@a.com' },
+        user: { id: 'user1', email: 'a@a.com', firstName: 'John', secondName: 'Doe' },
         company: { id: 'company1', name: 'ABC', owner: { id: 'owner1' } },
         status: Status.PENDING,
       };
+
       companyInvitationRepoMock.findOne.mockResolvedValue(invitation);
       companyUserRepoMock.findOne.mockResolvedValue(null);
       companyInvitationRepoMock.save.mockImplementation(async (inv) => inv);
+
       companyUserServiceMock.createCompanyUser.mockResolvedValue({
-        user: { email: 'a@a.com' },
+        user: { id: 'user1', email: 'a@a.com', firstName: 'John', secondName: 'Doe' },
         role: Role.MEMBER,
       });
 
@@ -139,8 +141,15 @@ describe('UserInvitationService', () => {
         companyName: 'ABC',
       });
 
+      if (!result.newMember) {
+        throw new Error('newMember is undefined');
+      }
+
       expect(result.status).toBe(Status.ACCEPTED);
-      expect(result.newMember.user.email).toBe('a@a.com');
+      expect(result.newMember.email).toBe('a@a.com');
+      expect(result.newMember.firstName).toBe('John');
+      expect(result.newMember.secondName).toBe('Doe');
+      expect(result.userEmail).toBe('a@a.com');
     });
   });
 

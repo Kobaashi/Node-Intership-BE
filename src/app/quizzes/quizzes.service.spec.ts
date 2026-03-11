@@ -162,7 +162,7 @@ describe('QuizzesService', () => {
         },
         {
           provide: getRepositoryToken(CompanyUser),
-          useValue: { findOne: jest.fn() },
+          useValue: { findOne: jest.fn(), save: jest.fn() },
         },
         {
           provide: getRepositoryToken(QuizQuestion),
@@ -211,6 +211,15 @@ describe('QuizzesService', () => {
         {
           provide: RedisService,
           useValue: createRedisServiceMock(),
+        },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            removeListener: jest.fn(),
+          },
         },
       ],
     }).compile();
@@ -523,11 +532,25 @@ describe('QuizzesService', () => {
     };
 
     beforeEach(() => {
-      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
-      (companyService.getCompanyByName as jest.Mock).mockResolvedValue(mockCompany);
-      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizForCompletion);
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue({ ...mockUser });
+
+      (companyUserRepo.findOne as jest.Mock).mockImplementation(() =>
+        Promise.resolve({
+          ...mockCompanyUser,
+          totalQuestionsAnswered: 0,
+          totalCorrectAnswers: 0,
+          overAllRating: 0,
+        }),
+      );
+
+      (companyUserRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity }),
+      );
+
+      (companyService.getCompanyByName as jest.Mock).mockResolvedValue({ ...mockCompany });
+      (quizRepo.findOne as jest.Mock).mockResolvedValue({ ...mockQuizForCompletion });
       (quizCompleteRepo.find as jest.Mock).mockResolvedValue([
-        { user: mockUser, correctAnswers: 2, totalQuestions: 2 },
+        { user: { ...mockUser }, correctAnswers: 2, totalQuestions: 2 },
       ]);
     });
 
@@ -554,8 +577,14 @@ describe('QuizzesService', () => {
           score: 1,
         }),
       );
-      expect(quizCompleteRepo.save).toHaveBeenCalled();
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(companyUserRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'cu-123',
+          totalQuestionsAnswered: 2,
+          totalCorrectAnswers: 2,
+          overAllRating: 1,
+        }),
+      );
 
       expect(redisService.storeQuizAnswers).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -688,8 +717,9 @@ describe('QuizzesService', () => {
 
       await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
 
-      expect(userRepo.save).toHaveBeenCalledWith(
+      expect(companyUserRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
+          id: 'cu-123',
           totalQuestionsAnswered: 2,
           totalCorrectAnswers: 2,
           overAllRating: 1,
