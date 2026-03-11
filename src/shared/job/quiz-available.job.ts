@@ -21,7 +21,7 @@ export class QuizAvailableJob {
     private readonly notificationService: NotificationService,
   ) {}
 
-  @Cron(CronExpression.EVERY_30_SECONDS)
+  @Cron(CronExpression.EVERY_DAY_AT_11PM)
   async checkQuizAvailability() {
     this.logger.log('🔄 Starting quiz availability check...');
 

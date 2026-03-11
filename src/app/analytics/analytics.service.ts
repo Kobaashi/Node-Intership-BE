@@ -145,14 +145,11 @@ export class AnalyticsService {
       userStats.get(uid)!.completions.push(c);
     });
 
-    // У методі getCompanyUsersAnalytics, всередині map:
-
     return companyUsers.map((user) => {
       const stats = userStats.get(user.id);
       const userCompletions = stats?.completions || [];
 
       let avg = 0;
-      // ФІКС: змінюємо тип на Date | undefined і значення на undefined
       let lastTime: Date | undefined = undefined;
 
       if (userCompletions.length > 0) {

@@ -9,6 +9,7 @@ import { Inject } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { RedisClientType } from 'redis';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { ExportQuizDataDto } from 'src/shared/dto/export/export_quiz.dto';
 import { ExportFormat } from 'src/shared/enum/export.enum';
 import { Role } from 'src/shared/enum/role.enum';
@@ -22,6 +23,8 @@ export class ExportDataService {
     @Inject('REDIS_CLIENT') private readonly redis: RedisClientType,
     @InjectRepository(CompanyUser)
     private readonly companyUserRepo: Repository<CompanyUser>,
+    @InjectRepository(QuizComplete)
+    private readonly quizCompleteRepository: Repository<QuizComplete>,
   ) {}
 
   private async getAnswerKeys(filters: {
@@ -53,15 +56,14 @@ export class ExportDataService {
         );
       })
       .map((record, index) => {
-        // ✅ Витягуємо completionId з ключа
-        const key = keys[index]; // quiz:answers:userId:quizId:completionId
+        const key = keys[index];
         const parts = key.split(':');
-        const completionId = parts[4]; // індекс 4 = completionId
+        const completionId = parts[4];
 
         try {
           return {
             ...record,
-            completionId, // ✅ Додаємо completionId до даних
+            completionId,
             answers: JSON.parse(record.answers),
           };
         } catch (error) {
@@ -76,31 +78,26 @@ export class ExportDataService {
   }
 
   private async validatePermissions(
-    userId: string,
-    targetUserId?: string,
-    companyId?: string,
-  ): Promise<{ canAccess: boolean; isAdmin: boolean }> {
-    const companyUser = await this.companyUserRepo.findOne({
-      where: {
-        user: { id: userId },
-        company: { id: companyId },
-      },
-      select: ['id', 'role'],
+    requesterId: string,
+    targetUserId: string | undefined,
+    companyId: string,
+  ) {
+    const membership = await this.companyUserRepo.findOne({
+      where: { user: { id: requesterId }, company: { id: companyId } },
+      relations: ['user', 'company'],
     });
 
-    if (!companyUser) {
-      this.logger.error('Such user dont find in such company');
-      throw new NotFoundException('Such user dont find in such company');
+    if (!membership) {
+      return { canAccess: false, isAdmin: false };
     }
 
-    const role = companyUser.role ?? null;
-    const isAdmin = role === Role.OWNER || role === Role.ADMIN;
+    const isAdmin = membership.role === Role.ADMIN || membership.role === Role.OWNER;
 
     if (isAdmin) {
       return { canAccess: true, isAdmin: true };
     }
 
-    if (userId === targetUserId) {
+    if (!targetUserId || targetUserId === requesterId) {
       return { canAccess: true, isAdmin: false };
     }
 
@@ -114,8 +111,7 @@ export class ExportDataService {
   ): Promise<{ content: string; filename: string; contentType: string }> {
     try {
       if (!companyId) {
-        this.logger.error('Company id dont provided');
-        throw new BadRequestException('Company id dont provided');
+        throw new BadRequestException('Company id not provided');
       }
 
       const { canAccess, isAdmin } = await this.validatePermissions(userId, dto.userId, companyId);
@@ -124,43 +120,65 @@ export class ExportDataService {
         throw new ForbiddenException('You dont have enough permissions');
       }
 
-      const filters = {
-        companyId,
-        userId: isAdmin ? dto.userId : userId,
-        quizId: dto.quizId,
-      };
+      const targetUserId = isAdmin && dto.userId ? dto.userId : userId;
 
-      const keys = await this.getAnswerKeys(filters);
+      const completions = await this.quizCompleteRepository.find({
+        where: {
+          company: { id: companyId },
+          user: { id: targetUserId },
+          ...(dto.quizId && { quiz: { id: dto.quizId } }),
+        },
+        relations: ['quiz', 'quiz.questions', 'quiz.questions.options', 'company'],
+        order: { completedAt: 'DESC' },
+      });
 
-      if (keys.length === 0) {
+      if (!completions.length) {
         return {
           content: '',
-          filename: `export.${dto.format}`,
+          filename: `quiz-export-${Date.now()}.${dto.format}`,
           contentType: this.getContentType(dto.format),
         };
       }
 
-      const data = await this.fetchAnswerData(keys);
-
-      const filteredData = data.filter((item) => {
-        const match = item.companyId === companyId;
-        return match;
-      });
+      const formattedData = completions.map((record) => ({
+        quizId: record.quiz?.id || '',
+        quizName: record.quiz?.title || '',
+        completionId: record.id,
+        completedAt: record.completedAt,
+        score:
+          typeof record.score === 'number' ? record.score.toFixed(4) : String(record.score || '0'),
+        totalQuestions: record.totalQuestions,
+        correctAnswers: record.correctAnswers,
+        answers: record.answers.map((answer) => ({
+          questionId: answer.questionId,
+          questionText: answer.questionText || '',
+          selectedOptionId: answer.selectedOptionId,
+          selectedOptionText: answer.selectedOptionText || '',
+          isCorrect: answer.isCorrect,
+        })),
+      }));
 
       if (dto.format === ExportFormat.JSON) {
         return {
-          content: JSON.stringify(filteredData, null, 2),
+          content: JSON.stringify(formattedData, null, 2),
           filename: `quiz-export-${Date.now()}.json`,
           contentType: 'application/json',
         };
-      } else {
-        const csv = this.convertToCSV(filteredData);
-        return {
-          content: csv,
-          filename: `quiz-export-${Date.now()}.csv`,
-          contentType: 'text/csv',
-        };
       }
+
+      const csv = this.convertToCSV(formattedData);
+
+      const rawAnswer = completions[0]?.answers?.[0];
+      this.logger.debug('🔍 Raw answer type:', typeof rawAnswer);
+      this.logger.debug('🔍 Raw answer keys:', Object.keys(rawAnswer || {}));
+      this.logger.debug('🔍 questionText value:', rawAnswer?.questionText);
+      this.logger.debug('🔍 selectedOptionText value:', rawAnswer?.selectedOptionText);
+
+      return {
+        content: csv,
+        filename: `quiz-export-${Date.now()}.csv`,
+        contentType: 'text/csv',
+      };
     } catch (error) {
       this.logger.error(`❌ exportQuizData FAILED: ${error.message}`, error.stack);
       throw error;
@@ -185,12 +203,10 @@ export class ExportDataService {
         .map((header) => {
           let value = item[header] ?? '';
 
-          // ✅ Конвертуємо об'єкти/масиви в JSON-рядок
           if (typeof value === 'object' && value !== null) {
             value = JSON.stringify(value);
           }
 
-          // ✅ Екранування спецсимволів для CSV
           if (
             typeof value === 'string' &&
             (value.includes(',') || value.includes('"') || value.includes('\n'))

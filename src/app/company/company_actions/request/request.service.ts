@@ -16,6 +16,8 @@ import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { PaginationResult } from 'src/shared/interface/pagination.interface';
+import { RequestDeleteMemberDto } from 'src/shared/dto/request/request_response.dto';
 
 @Injectable()
 export class RequestService {
@@ -32,7 +34,11 @@ export class RequestService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async getCompanyRequest(ownerId: string, page = 1, limit = 10) {
+  async getCompanyRequest(
+    ownerId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<PaginationResult<UserRequest>> {
     const ownCompany = await this.companyRepo.find({ where: { owner: { id: ownerId } } });
 
     if (ownCompany.length === 0) {
@@ -155,7 +161,7 @@ export class RequestService {
     };
   }
 
-  async deleteUserFromCompany(ownerId: string, sendDto: SendDto): Promise<ActionResponseDto> {
+  async deleteUserFromCompany(ownerId: string, sendDto: SendDto): Promise<RequestDeleteMemberDto> {
     const company = await this.companyRepo.findOne({
       relations: ['owner'],
       where: {
@@ -198,12 +204,10 @@ export class RequestService {
     });
 
     this.logger.log(`User ${sendDto.userEmail} removed from company ${sendDto.companyName}`);
+
     return {
       user: companyUser.user,
-      userId: companyUser.user.id,
-      userEmail: companyUser.user.email,
-      companyName: companyUser.company.name,
-      status: Status.FIRED,
+      company: companyUser.company,
       message: 'User removed successfully by owner',
     };
   }
