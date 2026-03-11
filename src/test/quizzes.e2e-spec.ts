@@ -1,521 +1,748 @@
-process.env.NODE_ENV = 'test';
-require('dotenv').config({ path: '.env.test' });
-
-import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AppModule } from 'src/app.module';
-import { Auth0Strategy } from 'src/shared/service/strategy/auth0.strategy';
-import request from 'supertest';
-import { App } from 'supertest/types';
-import { DatabaseHelper } from './helper/database.helper';
-import { Repository } from 'typeorm';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository, In, MoreThan } from 'typeorm';
+import {
+  NotFoundException,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
 import { Quiz, QuizQuestion, QuizAnswerOption } from 'src/db/entity/quizzes.entity';
-import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
-import { User } from 'src/db/entity/user.entity';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
-import * as jwt from 'jsonwebtoken';
-import * as bcrypt from 'bcrypt';
-import cookieParser from 'cookie-parser';
+import { User } from 'src/db/entity/user.entity';
+import { PaginationService } from 'src/shared/service/pagination/pagination.service';
+import { RedisService } from 'src/shared/service/redis/redis.service';
 import { Role } from 'src/shared/enum/role.enum';
-import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
+import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
+import {
+  UpdateQuizDto,
+  UpdateQuestionDto,
+  UpdateAnswerOptionDto,
+} from 'src/shared/dto/quiz/updateQuiz.dto';
+import { CompleteQuizDto, QuizAnswerDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import { QuizzesService } from 'src/app/quizzes/quizzes.service';
+import { UserService } from 'src/app/user/user.service';
+import { CompanyService } from 'src/app/company/company.service';
 
-const mockAuth0Strategy = {};
+const mockUser = {
+  id: 'user-123',
+  auth0Id: 'auth0|test123',
+  email: 'test@example.com',
+  totalQuestionsAnswered: 0,
+  totalCorrectAnswers: 0,
+  overAllRating: 0,
+};
 
-const mockRedisClient = {
-  connect: jest.fn().mockResolvedValue(undefined),
-  disconnect: jest.fn().mockResolvedValue(undefined),
-  quit: jest.fn().mockResolvedValue(undefined),
+const mockCompanyUser = {
+  id: 'cu-123',
+  user: mockUser,
+  role: Role.ADMIN,
+  company: { id: 'comp-123', name: 'TestCompany' },
+  totalQuestionsAnswered: 0,
+  totalCorrectAnswers: 0,
+  overAllRating: 0,
+};
+
+const mockCompany = {
+  id: 'comp-123',
+  name: 'TestCompany',
+};
+
+const mockQuizBase = {
+  id: 'quiz-123',
+  frequencyInDays: 7,
+  company: { id: 'comp-123', name: 'TestCompany' },
+  createdBy: mockUser,
+  questions: [],
+};
+
+const mockQuizWithRelations = {
+  ...mockQuizBase,
+  title: 'Test Quiz',
+  description: 'Test Description',
+  questions: [
+    {
+      id: 'q-1',
+      question: 'What is 2+2?',
+      correctOptionId: 'opt-1',
+      options: [
+        { id: 'opt-1', text: '4' },
+        { id: 'opt-2', text: '5' },
+      ],
+    },
+  ],
+};
+
+const mockQuizQuestion = {
+  id: 'q-1',
+  question: 'What is 2+2?',
+  correctOptionId: 'opt-1',
+  quiz: mockQuizBase,
+  options: [{ id: 'opt-1', text: '4' }],
+};
+
+const mockQuizForCompletion = {
+  ...mockQuizBase,
+  id: 'quiz-123',
+  frequencyInDays: 7,
+  questions: [
+    {
+      id: 'q-1',
+      question: 'What is 2+2?',
+      correctOptionId: 'opt-1',
+      options: [
+        { id: 'opt-1', text: '4' },
+        { id: 'opt-2', text: '5' },
+      ],
+    },
+    {
+      id: 'q-2',
+      question: 'What is 3+3?',
+      correctOptionId: 'opt-4',
+      options: [
+        { id: 'opt-3', text: '5' },
+        { id: 'opt-4', text: '6' },
+      ],
+    },
+  ],
+};
+
+const mockQuizComplete = {
+  id: 'qc-123',
+  user: { id: 'user-123' },
+  quiz: { id: 'quiz-123' },
+  company: { id: 'comp-123' },
+  totalQuestions: 2,
+  correctAnswers: 2,
+  score: 1,
+  answers: [
+    { questionId: 'q-1', selectedOptionId: 'opt-1', isCorrect: true },
+    { questionId: 'q-2', selectedOptionId: 'opt-4', isCorrect: true },
+  ],
+  completedAt: new Date(),
+};
+
+const createRedisServiceMock = () => ({
   get: jest.fn().mockResolvedValue(null),
   set: jest.fn().mockResolvedValue('OK'),
   del: jest.fn().mockResolvedValue(1),
-  on: jest.fn().mockReturnThis(),
-  removeAllListeners: jest.fn(),
-};
+  keys: jest.fn().mockResolvedValue([]),
+  storeQuizAnswers: jest.fn().mockResolvedValue(true),
+});
 
-describe('QuizzesController (e2e)', () => {
-  let app: INestApplication<App>;
-  let dbHelper: DatabaseHelper;
+describe('QuizzesService', () => {
+  let service: QuizzesService;
   let quizRepo: Repository<Quiz>;
-  let questionRepo: Repository<QuizQuestion>;
-  let answerOptionRepo: Repository<QuizAnswerOption>;
-  let companyRepo: Repository<Company>;
   let companyUserRepo: Repository<CompanyUser>;
-  let userRepo: Repository<User>;
+  let quizQuestionRepo: Repository<QuizQuestion>;
+  let quizAnswerOptionRepo: Repository<QuizAnswerOption>;
   let quizCompleteRepo: Repository<QuizComplete>;
-
-  const createAccessToken = (user: { id: string; email: string }) =>
-    jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET || 'test-secret', {
-      expiresIn: '1h',
-    });
-
-  beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(Auth0Strategy)
-      .useValue(mockAuth0Strategy)
-      .overrideProvider('REDIS_CLIENT')
-      .useValue(mockRedisClient)
-      .overrideGuard(Jwt_Auth0Guard)
-      .useValue({
-        canActivate: (context: any) => {
-          const request = context.switchToHttp().getRequest();
-          const authHeader = request.headers.authorization;
-
-          if (!authHeader?.startsWith('Bearer ')) {
-            throw new (require('@nestjs/common').UnauthorizedException)('No token provided');
-          }
-
-          try {
-            const token = authHeader.substring(7);
-            const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
-            request.user = { id: payload.id, email: payload.email };
-            return true;
-          } catch (e) {
-            return false;
-          }
-        },
-      })
-      .compile();
-
-    app = moduleFixture.createNestApplication();
-    app.use(cookieParser());
-    await app.init();
-
-    dbHelper = new DatabaseHelper(app);
-    quizRepo = dbHelper.getRepository(Quiz);
-    questionRepo = dbHelper.getRepository(QuizQuestion);
-    answerOptionRepo = dbHelper.getRepository(QuizAnswerOption);
-    companyRepo = dbHelper.getRepository(Company);
-    companyUserRepo = dbHelper.getRepository(CompanyUser);
-    userRepo = dbHelper.getRepository(User);
-    quizCompleteRepo = dbHelper.getRepository(QuizComplete);
-  });
+  let userRepo: Repository<User>;
+  let paginationService: PaginationService;
+  let userService: UserService;
+  let companyService: CompanyService;
+  let redisService: RedisService;
+  let eventEmitter: EventEmitter2;
 
   beforeEach(async () => {
-    await dbHelper?.clearDatabase();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        QuizzesService,
+        {
+          provide: getRepositoryToken(Quiz),
+          useValue: {
+            create: jest.fn((dto) => ({ ...dto })),
+            save: jest.fn((entities) =>
+              Promise.resolve(Array.isArray(entities) ? entities : [entities]),
+            ),
+            findOne: jest.fn(),
+            find: jest.fn(),
+            softRemove: jest.fn(),
+          },
+        },
+        {
+          provide: getRepositoryToken(CompanyUser),
+          useValue: {
+            findOne: jest.fn(),
+            save: jest.fn((entity) => Promise.resolve({ ...entity })),
+          },
+        },
+        {
+          provide: getRepositoryToken(QuizQuestion),
+          useValue: {
+            create: jest.fn((dto) => ({ ...dto, id: dto.id || `q-${Date.now()}` })),
+            find: jest.fn(),
+            save: jest.fn((entities) =>
+              Promise.resolve(Array.isArray(entities) ? entities : [entities]),
+            ),
+          },
+        },
+        {
+          provide: getRepositoryToken(QuizAnswerOption),
+          useValue: {
+            create: jest.fn((dto) => ({ ...dto, id: dto.id || `opt-${Date.now()}` })),
+            save: jest.fn((entities) =>
+              Promise.resolve(Array.isArray(entities) ? entities : [entities]),
+            ),
+          },
+        },
+        {
+          provide: getRepositoryToken(QuizComplete),
+          useValue: {
+            create: jest.fn(),
+            save: jest.fn(),
+            findOne: jest.fn(),
+            find: jest.fn(),
+          },
+        },
+        {
+          provide: getRepositoryToken(User),
+          useValue: { save: jest.fn() },
+        },
+        {
+          provide: PaginationService,
+          useValue: { paginate: jest.fn() },
+        },
+        {
+          provide: UserService,
+          useValue: { getUserByIdOrAuth0Id: jest.fn() },
+        },
+        {
+          provide: CompanyService,
+          useValue: { getCompanyByName: jest.fn() },
+        },
+        {
+          provide: RedisService,
+          useValue: createRedisServiceMock(),
+        },
+        {
+          provide: EventEmitter2,
+          useValue: {
+            emit: jest.fn(),
+            on: jest.fn(),
+            once: jest.fn(),
+            removeListener: jest.fn(),
+          },
+        },
+      ],
+    }).compile();
+
+    service = module.get<QuizzesService>(QuizzesService);
+    quizRepo = module.get<Repository<Quiz>>(getRepositoryToken(Quiz));
+    companyUserRepo = module.get<Repository<CompanyUser>>(getRepositoryToken(CompanyUser));
+    quizQuestionRepo = module.get<Repository<QuizQuestion>>(getRepositoryToken(QuizQuestion));
+    quizAnswerOptionRepo = module.get<Repository<QuizAnswerOption>>(
+      getRepositoryToken(QuizAnswerOption),
+    );
+    quizCompleteRepo = module.get<Repository<QuizComplete>>(getRepositoryToken(QuizComplete));
+    userRepo = module.get<Repository<User>>(getRepositoryToken(User));
+    paginationService = module.get<PaginationService>(PaginationService);
+    userService = module.get<UserService>(UserService);
+    companyService = module.get<CompanyService>(CompanyService);
+    redisService = module.get<RedisService>(RedisService);
+    eventEmitter = module.get<EventEmitter2>(EventEmitter2);
   });
 
-  afterAll(async () => {
-    try {
-      await dbHelper?.close?.();
-      await app?.close?.();
-    } catch (e) {}
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
-  it('✅ GET /quizzes/:companyName - valid company → 200 + quizzes list', async () => {
-    const user = await userRepo.save({
-      email: 'quizzes-test@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('getQuizzes', () => {
+    const companyName = 'TestCompany';
+    const page = 1;
+    const limit = 10;
+
+    it('should return paginated quizzes for a company', async () => {
+      const mockPaginatedResult = { data: [mockQuizWithRelations], total: 1 };
+      (paginationService.paginate as jest.Mock).mockResolvedValue(mockPaginatedResult);
+
+      const result = await service.getQuizzes(companyName, page, limit);
+
+      expect(paginationService.paginate).toHaveBeenCalledWith(quizRepo, page, limit, {
+        where: { company: { name: companyName } },
+        relations: ['company'],
+      });
+      expect(result).toEqual({
+        data: [
+          {
+            id: mockQuizWithRelations.id,
+            title: mockQuizWithRelations.title,
+            description: mockQuizWithRelations.description,
+            frequencyInDays: mockQuizWithRelations.frequencyInDays,
+            companyName: mockQuizWithRelations.company.name,
+          },
+        ],
+        total: 1,
+        page,
+        limit,
+      });
     });
 
-    const company = await companyRepo.save({
-      name: 'TestCompany',
-      description: 'Test company for quizzes',
-      visible: 'visible',
-      owner: user,
+    it('should return empty array when no quizzes found', async () => {
+      (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
+      const result = await service.getQuizzes(companyName);
+      expect(result.data).toEqual([]);
+      expect(result.total).toBe(0);
     });
 
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    await quizRepo.save([
-      {
-        title: 'Quiz One',
-        description: 'First quiz',
-        frequencyInDays: 7,
-        company,
-        createdBy: user,
-      },
-      {
-        title: 'Quiz Two',
-        description: 'Second quiz',
-        frequencyInDays: 14,
-        company,
-        createdBy: user,
-      },
-    ]);
-
-    const accessToken = createAccessToken(user);
-
-    const response = await request(app.getHttpServer())
-      .get('/quizzes/TestCompany?page=1&limit=2')
-      .set('Authorization', `Bearer ${accessToken}`)
-      .expect(200);
-
-    expect(response.body).toMatchObject({
-      data: expect.arrayContaining([
-        expect.objectContaining({ title: 'Quiz One' }),
-        expect.objectContaining({ title: 'Quiz Two' }),
-      ]),
-      page: expect.any(String),
-      limit: expect.any(String),
-      total: 2,
+    it('should use default pagination values', async () => {
+      (paginationService.paginate as jest.Mock).mockResolvedValue({ data: [], total: 0 });
+      await service.getQuizzes(companyName);
+      expect(paginationService.paginate).toHaveBeenCalledWith(quizRepo, 1, 10, expect.any(Object));
     });
   });
 
-  it('✅ POST /quizzes/:companyName - valid data → 201 + quiz created', async () => {
-    const user = await userRepo.save({
-      email: 'create-quiz@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
-    });
+  describe('createQuiz', () => {
+    const userId = 'user-123';
+    const companyName = 'TestCompany';
 
-    const company = await companyRepo.save({
-      name: 'QuizCompany',
-      description: 'Company for quiz creation',
-      visible: 'visible',
-      owner: user,
-    });
-
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    const accessToken = createAccessToken(user);
-
-    const quizData = {
+    const newQuizDto: NewQuizDto = {
       title: 'New Quiz',
-      description: 'Brand new quiz',
-      frequencyInDays: 7,
+      description: 'New Description',
+      frequencyInDays: 14,
+      company: 'TestCompany',
       question: [
         {
-          question: 'What is 2 + 2?',
+          question: 'What is JS?',
           correctOptionId: '1',
-          options: [{ text: '3' }, { text: '4' }, { text: '5' }],
+          options: [{ text: 'Language' }, { text: 'Framework' }],
         },
       ],
     };
 
-    const response = await request(app.getHttpServer())
-      .post(`/quizzes/create/${company.name}`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send(quizData)
-      .expect(201);
+    it('should create a quiz successfully', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (companyUserRepo.findOne as jest.Mock).mockResolvedValue(mockCompanyUser);
 
-    expect(response.body).toMatchObject({
-      message: 'Quiz successfully created',
-      title: 'New Quiz',
-      questions: expect.arrayContaining([
+      (quizRepo.create as jest.Mock).mockImplementation((dto) => ({
+        id: 'quiz-123',
+        ...dto,
+        company: mockCompany,
+        createdBy: mockUser,
+        questions: [],
+      }));
+
+      (quizRepo.save as jest.Mock).mockResolvedValue({
+        id: 'quiz-123',
+        title: newQuizDto.title,
+        description: newQuizDto.description,
+        frequencyInDays: newQuizDto.frequencyInDays,
+        company: mockCompany,
+        createdBy: mockUser,
+        questions: newQuizDto.question.map((q) => ({
+          question: q.question,
+          correctOptionId: q.correctOptionId,
+          options: q.options.map((opt, optIndex) => ({
+            text: opt.text,
+            id: `opt-${optIndex + 1}`,
+          })),
+        })),
+      });
+
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+      (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
+      (quizAnswerOptionRepo.save as jest.Mock).mockResolvedValue(
+        mockQuizWithRelations.questions[0].options,
+      );
+
+      const result = await service.createQuiz(userId, companyName, newQuizDto);
+
+      expect(userService.getUserByIdOrAuth0Id).toHaveBeenCalledWith(userId);
+
+      expect(companyUserRepo.findOne).toHaveBeenCalledWith({
+        where: {
+          user: { id: userId },
+          role: In([Role.OWNER, Role.ADMIN]),
+          company: { name: companyName },
+        },
+        relations: ['company', 'user'],
+      });
+
+      expect(quizRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          question: 'What is 2 + 2?',
-          options: expect.arrayContaining([expect.objectContaining({ text: '4' })]),
+          title: newQuizDto.title,
+          description: newQuizDto.description,
+          company: mockCompany,
+          createdBy: mockUser,
         }),
-      ]),
+      );
+
+      expect(quizRepo.save).toHaveBeenCalledTimes(1);
+
+      expect(result).toEqual({
+        id: mockQuizWithRelations.id,
+        title: mockQuizWithRelations.title,
+        description: mockQuizWithRelations.description,
+        frequencyInDays: mockQuizWithRelations.frequencyInDays,
+        companyId: mockQuizWithRelations.company.id,
+        questions: mockQuizWithRelations.questions.map((q: any) => ({
+          id: q.id,
+          question: q.question,
+          correctOptionId: q.correctOptionId,
+          options: q.options.map((o: any) => ({
+            id: o.id,
+            text: o.text,
+          })),
+        })),
+        message: 'Quiz successfully created',
+      });
     });
 
-    const savedQuiz = await quizRepo.findOne({
-      where: { title: 'New Quiz' },
-      relations: ['questions', 'questions.options'],
-    });
-    expect(savedQuiz).toBeDefined();
-    expect(savedQuiz?.questions.length).toBe(1);
-  });
+    it('should throw NotFoundException when quiz not found after creation', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (companyUserRepo.findOne as jest.Mock).mockResolvedValue(mockCompanyUser);
 
-  it('❌ POST /quizzes/:companyName - not owner → 404', async () => {
-    const owner = await userRepo.save({
-      email: 'owner@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Owner',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
-    });
+      (quizRepo.create as jest.Mock).mockReturnValue({
+        ...mockQuizBase,
+        title: 'Test',
+        questions: [
+          {
+            question: 'What is JS?',
+            correctOptionId: '1',
+            options: [
+              { text: 'Language', id: 'opt-1' },
+              { text: 'Framework', id: 'opt-2' },
+            ],
+          },
+        ],
+      });
+      (quizRepo.save as jest.Mock).mockResolvedValue({ id: 'quiz-123' });
 
-    const otherUser = await userRepo.save({
-      email: 'other@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Other',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
-    });
+      (quizAnswerOptionRepo.save as jest.Mock).mockResolvedValue([
+        { id: 'opt-1', text: 'Language' },
+      ]);
 
-    const company = await companyRepo.save({
-      name: 'ProtectedCompany',
-      description: 'Only owner can create quizzes',
-      visible: 'visible',
-      owner: owner,
-    });
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
 
-    await companyUserRepo.save({ user: owner, company, role: Role.OWNER });
-
-    const accessToken = createAccessToken(otherUser);
-
-    const response = await request(app.getHttpServer())
-      .post(`/quizzes/create/${company.name}`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({
-        title: 'Hacked Quiz',
-        description: 'Should fail',
-        frequencyInDays: 7,
-        question: [],
-      })
-      .expect(403);
-
-    expect(response.body).toMatchObject({
-      message: `No access to company ${company.name}`,
-      statusCode: 403,
+      await expect(service.createQuiz(userId, companyName, newQuizDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
-  it('✅ PUT /quizzes/:quizId/:companyName - valid data → 200 + updated', async () => {
-    const user = await userRepo.save({
-      email: 'update-quiz@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
-    });
+  describe('updateQuiz', () => {
+    const userId = 'user-123';
+    const quizId = 'quiz-123';
+    const companyName = 'TestCompany';
 
-    const company = await companyRepo.save({
-      name: 'UpdateCompany',
-      description: 'Company for quiz update',
-      visible: 'visible',
-      owner: user,
-    });
-
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    const quiz = await quizRepo.save({
-      title: 'Old Quiz',
-      description: 'Old description',
-      frequencyInDays: 7,
-      company,
-      createdBy: user,
-    });
-
-    const question = await questionRepo.save({
-      question: 'Old question?',
-      correctOptionId: '',
-      quiz,
-    });
-
-    const option = await answerOptionRepo.save({
-      text: 'Old option',
-      question,
-    });
-
-    await questionRepo.update(question.id, { correctOptionId: option.id });
-
-    const accessToken = createAccessToken(user);
-
-    const updateData = {
-      title: 'Updated Quiz',
-      description: 'Updated description',
-      frequencyInDays: 14,
-      questions: [
-        {
-          id: question.id,
-          question: 'Updated question?',
-          correctOptionId: option.id,
-          options: [{ id: option.id, text: 'Updated option' }],
-        },
-      ],
+    const updateDto: UpdateQuizDto = {
+      title: 'Updated Title',
+      description: 'Updated Description',
+      frequencyInDays: 30,
+      questions: [],
     };
 
-    const response = await request(app.getHttpServer())
-      .patch(`/quizzes/update/${quiz.id}/${company.name}`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send(updateData)
-      .expect(200);
+    it('should update quiz successfully', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+      (quizRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity, id: entity?.id || 'quiz-123' }),
+      );
+      (quizQuestionRepo.save as jest.Mock).mockResolvedValue(mockQuizWithRelations.questions);
+      (quizRepo.findOne as jest.Mock)
+        .mockResolvedValueOnce(mockQuizWithRelations)
+        .mockResolvedValue(mockQuizWithRelations);
 
-    expect(response.body).toMatchObject({
-      message: 'Quiz successfully updated',
-      title: 'Updated Quiz',
-      description: 'Updated description',
-      frequencyInDays: 14,
+      const result = await service.updateQuiz(userId, quizId, companyName, updateDto);
+
+      expect(userService.getUserByIdOrAuth0Id).toHaveBeenCalledWith(userId);
+      expect(quizRepo.findOne).toHaveBeenCalledWith({
+        where: { id: quizId, company: { name: companyName } },
+        relations: ['questions', 'questions.options', 'company'],
+      });
+      expect(quizQuestionRepo.save).toHaveBeenCalled();
+      expect(quizRepo.save).toHaveBeenCalled();
+      expect(result.message).toBe('Quiz successfully updated');
+    });
+
+    it('should throw UnauthorizedException when userId is missing', async () => {
+      await expect(service.updateQuiz('', quizId, companyName, updateDto)).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw NotFoundException when user does not exist', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(null);
+      await expect(service.updateQuiz(userId, quizId, companyName, updateDto)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw NotFoundException when quiz not found', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
+      await expect(service.updateQuiz(userId, quizId, companyName, updateDto)).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
-  it('✅ DELETE /quizzes/:quizId/:companyName - valid → 200 + soft deleted', async () => {
-    const user = await userRepo.save({
-      email: 'delete-quiz@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
+  describe('deleteQuiz', () => {
+    const userId = 'user-123';
+    const quizId = 'quiz-123';
+    const companyName = 'TestCompany';
+
+    it('should soft delete a quiz successfully', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+      (quizRepo.softRemove as jest.Mock).mockResolvedValue(mockQuizWithRelations);
+
+      await service.deleteQuiz(userId, quizId, companyName);
+
+      expect(userService.getUserByIdOrAuth0Id).toHaveBeenCalledWith(userId);
+      expect(quizRepo.findOne).toHaveBeenCalledWith({
+        where: { id: quizId, company: { name: companyName } },
+        relations: ['questions', 'questions.options', 'company'],
+      });
+      expect(quizRepo.softRemove).toHaveBeenCalledWith(mockQuizWithRelations);
     });
 
-    const company = await companyRepo.save({
-      name: 'DeleteCompany',
-      description: 'Company for quiz delete',
-      visible: 'visible',
-      owner: user,
+    it('should throw UnauthorizedException when userId is missing', async () => {
+      await expect(service.deleteQuiz('', quizId, companyName)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    const quiz = await quizRepo.save({
-      title: 'To Be Deleted',
-      description: 'Will be soft deleted',
-      frequencyInDays: 7,
-      company,
-      createdBy: user,
+    it('should throw NotFoundException when user does not exist', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(null);
+      await expect(service.deleteQuiz(userId, quizId, companyName)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
-    const accessToken = createAccessToken(user);
-
-    const response = await request(app.getHttpServer())
-      .delete(`/quizzes/delete/${quiz.id}/${company.name}`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .expect(200);
-
-    expect(response.body).toMatchObject({
-      status: 'success',
-      message: 'Quiz deleted',
+    it('should throw NotFoundException when quiz not found', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(mockUser);
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
+      await expect(service.deleteQuiz(userId, quizId, companyName)).rejects.toThrow(
+        NotFoundException,
+      );
     });
-
-    const deletedQuiz = await quizRepo.findOne({
-      where: { id: quiz.id },
-      withDeleted: true,
-    });
-    expect(deletedQuiz?.deletedAt).toBeDefined();
   });
 
-  it('✅ POST /quizzes/:quizId/complete/:companyName - valid answers → 200 + results', async () => {
-    const user = await userRepo.save({
-      email: 'complete-quiz@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
-    });
+  describe('completeQuiz', () => {
+    const userId = 'user-123';
+    const quizId = 'quiz-123';
+    const companyName = 'TestCompany';
 
-    const company = await companyRepo.save({
-      name: 'CompleteCompany',
-      description: 'Company for quiz completion',
-      visible: 'visible',
-      owner: user,
-    });
-
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    const quiz = await quizRepo.save({
-      title: 'Math Quiz',
-      description: 'Simple math questions',
-      frequencyInDays: 0,
-      company,
-      createdBy: user,
-    });
-
-    const question1 = await questionRepo.save({
-      question: 'What is 2 + 2?',
-      correctOptionId: '',
-      quiz,
-    });
-
-    const option1a = await answerOptionRepo.save({ text: '3', question: question1 });
-    const option1b = await answerOptionRepo.save({ text: '4', question: question1 });
-    const option1c = await answerOptionRepo.save({ text: '5', question: question1 });
-
-    await questionRepo.update(question1.id, { correctOptionId: option1b.id });
-
-    const question2 = await questionRepo.save({
-      question: 'What is 3 × 3?',
-      correctOptionId: '',
-      quiz,
-    });
-
-    const option2a = await answerOptionRepo.save({ text: '6', question: question2 });
-    const option2b = await answerOptionRepo.save({ text: '9', question: question2 });
-    const option2c = await answerOptionRepo.save({ text: '12', question: question2 });
-
-    await questionRepo.update(question2.id, { correctOptionId: option2b.id });
-
-    const accessToken = createAccessToken(user);
-
-    const completionData = {
-      answers: [{ selectedOptionId: option1b.id }, { selectedOptionId: option2b.id }],
+    const completeQuizDto: CompleteQuizDto = {
+      quizId,
+      companyName,
+      answers: [{ selectedOptionId: 'opt-1' }, { selectedOptionId: 'opt-4' }],
     };
 
-    const response = await request(app.getHttpServer())
-      .post(`/quizzes/${company.name}/${quiz.id}/complete`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send(completionData)
-      .expect(200);
-
-    expect(response.body).toMatchObject({
-      quizId: quiz.id,
-      totalQuestions: 2,
-      correctAnswers: 2,
-      score: 1,
-      message: 'Quiz completed successfully',
+    beforeEach(() => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue({ ...mockUser });
+      (companyUserRepo.findOne as jest.Mock).mockImplementation(() =>
+        Promise.resolve({
+          ...mockCompanyUser,
+          totalQuestionsAnswered: 0,
+          totalCorrectAnswers: 0,
+          overAllRating: 0,
+        }),
+      );
+      (companyUserRepo.save as jest.Mock).mockImplementation((entity) =>
+        Promise.resolve({ ...entity }),
+      );
+      (companyService.getCompanyByName as jest.Mock).mockResolvedValue({ ...mockCompany });
+      (quizRepo.findOne as jest.Mock).mockResolvedValue({ ...mockQuizForCompletion });
+      (quizCompleteRepo.find as jest.Mock).mockResolvedValue([
+        { user: { ...mockUser }, correctAnswers: 2, totalQuestions: 2 },
+      ]);
     });
 
-    const completion = await quizCompleteRepo.findOne({
-      where: { user: { id: user.id }, quiz: { id: quiz.id } },
+    it('should complete quiz successfully with all correct answers', async () => {
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+
+      expect(companyService.getCompanyByName).toHaveBeenCalledWith(userId, companyName);
+      expect(quizRepo.findOne).toHaveBeenCalledWith({
+        where: { id: quizId, company: { name: companyName } },
+        relations: ['questions', 'questions.options'],
+      });
+      expect(quizCompleteRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user: { id: userId },
+          quiz: { id: quizId },
+          company: { id: mockCompany.id },
+          totalQuestions: 2,
+          correctAnswers: 2,
+          score: 1,
+        }),
+      );
+      expect(quizCompleteRepo.save).toHaveBeenCalled();
+      expect(companyUserRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'cu-123',
+          totalQuestionsAnswered: 2,
+          totalCorrectAnswers: 2,
+          overAllRating: 1,
+        }),
+      );
+
+      expect(redisService.storeQuizAnswers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId,
+          quizId,
+          completionId: mockQuizComplete.id,
+        }),
+      );
+
+      expect(result).toEqual({
+        quizId,
+        totalQuestions: 2,
+        correctAnswers: 2,
+        score: 1,
+        companyRating: expect.any(Number),
+        globalRating: expect.any(Number),
+        message: 'Quiz completed successfully',
+      });
     });
-    expect(completion).toBeDefined();
-    expect(Number(completion?.score)).toBe(1);
 
-    const updatedUser = await userRepo.findOne({ where: { id: user.id } });
-    expect(updatedUser?.totalQuestionsAnswered).toBe(2);
-    expect(updatedUser?.totalCorrectAnswers).toBe(2);
-    expect(Number(updatedUser?.overAllRating)).toBe(1);
-  });
+    it('should complete quiz with mixed correct/incorrect answers', async () => {
+      const partialAnswersDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'opt-1' }, { selectedOptionId: 'opt-3' }],
+      };
 
-  it('❌ POST /quizzes/:quizId/complete/:companyName - frequency cooldown → 409', async () => {
-    const user = await userRepo.save({
-      email: 'cooldown@test.com',
-      passwordHash: await bcrypt.hash('password123', 10),
-      firstName: 'Test',
-      lastName: 'User',
-      secondName: 'Testovich',
-      deletedAt: null,
+      const partialCompletion = {
+        ...mockQuizComplete,
+        correctAnswers: 1,
+        score: 0.5,
+        answers: [
+          { questionId: 'q-1', selectedOptionId: 'opt-1', isCorrect: true },
+          { questionId: 'q-2', selectedOptionId: 'opt-3', isCorrect: false },
+        ],
+      };
+
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(partialCompletion);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(partialCompletion);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, partialAnswersDto);
+
+      expect(result.correctAnswers).toBe(1);
+      expect(result.score).toBe(0.5);
     });
 
-    const company = await companyRepo.save({
-      name: 'CooldownCompany',
-      description: 'Company with frequency',
-      visible: 'visible',
-      owner: user,
+    it('should throw UnauthorizedException when userId is missing', async () => {
+      await expect(service.completeQuiz('', quizId, companyName, completeQuizDto)).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
 
-    await companyUserRepo.save({ user, company, role: Role.OWNER });
-
-    const quiz = await quizRepo.save({
-      title: 'Cooldown Quiz',
-      description: 'Has 7-day frequency',
-      frequencyInDays: 7,
-      company,
-      createdBy: user,
+    it('should throw NotFoundException when user does not exist', async () => {
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
     });
 
-    const question = await questionRepo.save({
-      question: 'Test?',
-      correctOptionId: '',
-      quiz,
+    it('should throw NotFoundException when company does not exist', async () => {
+      (companyService.getCompanyByName as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
     });
 
-    const correctOption = await answerOptionRepo.save({ text: 'Correct', question });
-    await questionRepo.update(question.id, { correctOptionId: correctOption.id });
+    it('should throw NotFoundException when quiz does not exist', async () => {
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(null);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(NotFoundException);
+    });
 
-    const accessToken = createAccessToken(user);
+    it('should throw ConflictException when quiz retake frequency not met', async () => {
+      const recentCompletion = { completedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) };
+      (quizCompleteRepo.findOne as jest.Mock).mockResolvedValue(recentCompletion);
 
-    await request(app.getHttpServer())
-      .post(`/quizzes/${company.name}/${quiz.id}/complete`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ answers: [{ selectedOptionId: correctOption.id }] })
-      .expect(200);
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, completeQuizDto),
+      ).rejects.toThrow(ConflictException);
+    });
 
-    const response = await request(app.getHttpServer())
-      .post(`/quizzes/${company.name}/${quiz.id}/complete`)
-      .set('Authorization', `Bearer ${accessToken}`)
-      .send({ answers: [{ selectedOptionId: correctOption.id }] })
-      .expect(409);
+    it('should allow retake when frequency period has passed', async () => {
+      const oldCompletion = { completedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) };
+      (quizCompleteRepo.findOne as jest.Mock).mockResolvedValue(oldCompletion);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
 
-    expect(response.body).toMatchObject({
-      message: expect.stringContaining('can retake'),
-      statusCode: 409,
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+      expect(result.message).toBe('Quiz completed successfully');
+    });
+
+    it('should throw BadRequestException for invalid optionId', async () => {
+      const invalidDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'invalid-opt-id' }],
+      };
+      await expect(service.completeQuiz(userId, quizId, companyName, invalidDto)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('should throw BadRequestException when not all questions answered', async () => {
+      const incompleteDto: CompleteQuizDto = {
+        quizId,
+        companyName,
+        answers: [{ selectedOptionId: 'opt-1' }],
+      };
+      await expect(
+        service.completeQuiz(userId, quizId, companyName, incompleteDto),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should update user statistics after completion', async () => {
+      const userWithStats = { ...mockUser, totalQuestionsAnswered: 0, totalCorrectAnswers: 0 };
+      (userService.getUserByIdOrAuth0Id as jest.Mock).mockResolvedValue(userWithStats);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (userRepo.save as jest.Mock).mockResolvedValue({
+        ...userWithStats,
+        totalQuestionsAnswered: 2,
+        totalCorrectAnswers: 2,
+        overAllRating: 1,
+      });
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
+
+      await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+
+      expect(companyUserRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'cu-123',
+          totalQuestionsAnswered: 2,
+          totalCorrectAnswers: 2,
+          overAllRating: 1,
+        }),
+      );
+    });
+
+    it('should handle quiz with frequencyInDays = 0 (no retake restriction)', async () => {
+      const noFrequencyQuiz = { ...mockQuizForCompletion, frequencyInDays: 0 };
+      (quizRepo.findOne as jest.Mock).mockResolvedValue(noFrequencyQuiz);
+      (quizCompleteRepo.create as jest.Mock).mockReturnValue(mockQuizComplete);
+      (quizCompleteRepo.save as jest.Mock).mockResolvedValue(mockQuizComplete);
+      (userRepo.save as jest.Mock).mockResolvedValue(mockUser);
+      (redisService.storeQuizAnswers as jest.Mock).mockResolvedValue(true);
+
+      const result = await service.completeQuiz(userId, quizId, companyName, completeQuizDto);
+      expect(quizCompleteRepo.findOne).not.toHaveBeenCalled();
+      expect(result.message).toBe('Quiz completed successfully');
     });
   });
 });

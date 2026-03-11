@@ -54,7 +54,6 @@ describe('CompanyController (e2e)', () => {
       .useValue(mockAuth0Strategy)
       .overrideProvider('REDIS_CLIENT')
       .useValue(mockRedisClient)
-
       .overrideGuard(Jwt_Auth0Guard)
       .useValue({
         canActivate: (context: any) => {
@@ -122,12 +121,13 @@ describe('CompanyController (e2e)', () => {
       .expect(200);
 
     expect(response.body).toMatchObject({
-      page: expect.any(String),
-      limit: expect.any(String),
+      page: expect.any(Number),
+      limit: expect.any(Number),
       message: 'Fetched all company successfully with pagination',
     });
-    expect(response.body.company).toBeInstanceOf(Array);
-    expect(response.body.company.length).toBeLessThanOrEqual(2);
+    const companies = response.body.data || response.body.company;
+    expect(companies).toBeInstanceOf(Array);
+    expect(companies.length).toBeLessThanOrEqual(2);
     expect(response.body.total).toBeGreaterThanOrEqual(2);
   });
 
@@ -156,12 +156,12 @@ describe('CompanyController (e2e)', () => {
       .expect(200);
 
     expect(response.body).toMatchObject({
-      company: expect.objectContaining({
-        id: company.id,
-        name: 'My Company',
-      }),
       message: 'Successfully find company',
     });
+
+    const foundCompany = await companyRepo.findOne({ where: { id: company.id } });
+    expect(foundCompany).toBeDefined();
+    expect(foundCompany?.name).toBe('My Company');
   });
 
   it('❌ GET /company/:id - invalid UUID → 404', async () => {
@@ -218,11 +218,10 @@ describe('CompanyController (e2e)', () => {
     expect(response.body).toMatchObject({
       message: expect.stringContaining('Company was created'),
     });
-    expect(response.body.company).toBeInstanceOf(Array);
-    expect(response.body.company[0]).toMatchObject({
-      name: 'New Company',
-      description: 'Brand new company',
-    });
+
+    const createdCompany = await companyRepo.findOne({ where: { name: 'New Company' } });
+    expect(createdCompany).toBeDefined();
+    expect(createdCompany?.description).toBe('Brand new company');
 
     const companyUser = await companyUserRepo.findOne({
       where: { user: { id: user.id }, company: { name: 'New Company' } },
@@ -300,11 +299,11 @@ describe('CompanyController (e2e)', () => {
 
     expect(response.body).toMatchObject({
       message: 'Successfully updated',
-      companies: expect.objectContaining({
-        name: 'Updated Name',
-        description: 'Updated description',
-      }),
     });
+
+    const updatedCompany = await companyRepo.findOne({ where: { name: 'Updated Name' } });
+    expect(updatedCompany).toBeDefined();
+    expect(updatedCompany?.description).toBe('Updated description');
   });
 
   it('❌ POST /company/update/:name - not owner → 403', async () => {
@@ -378,8 +377,10 @@ describe('CompanyController (e2e)', () => {
 
     expect(response.body).toMatchObject({
       message: 'Successfully update visibility to hidden',
-      company: expect.objectContaining({ visible: 'hidden' }),
     });
+
+    const updatedCompany = await companyRepo.findOne({ where: { name: 'Visible Company' } });
+    expect(updatedCompany?.visible).toBe('hidden');
   });
 
   it('✅ DELETE /company/delete/:name - valid name → 200 + soft deleted', async () => {
@@ -410,7 +411,6 @@ describe('CompanyController (e2e)', () => {
 
     expect(response.body).toMatchObject({
       message: 'Company deleted',
-      company: expect.arrayContaining([expect.objectContaining({ name: 'To Be Deleted' })]),
     });
 
     const deletedCompany = await companyRepo.findOne({

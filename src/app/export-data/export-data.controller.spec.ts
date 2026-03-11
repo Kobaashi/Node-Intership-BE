@@ -8,6 +8,7 @@ import { ExportFormat } from 'src/shared/enum/export.enum';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { ExportDataService } from './export-data.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 
 const createRedisClientMock = () => ({
   keys: jest.fn().mockResolvedValue([]),
@@ -43,6 +44,14 @@ describe('ExportDataController', () => {
             find: jest.fn(),
             save: jest.fn(),
             create: jest.fn(),
+          },
+        },
+        {
+          provide: getRepositoryToken(QuizComplete),
+          useValue: {
+            find: jest.fn(),
+            findOne: jest.fn(),
+            createQueryBuilder: jest.fn(),
           },
         },
       ],

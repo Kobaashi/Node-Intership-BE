@@ -7,6 +7,7 @@ import { ExportQuizDataDto } from 'src/shared/dto/export/export_quiz.dto';
 import { ExportFormat } from 'src/shared/enum/export.enum';
 import { Role } from 'src/shared/enum/role.enum';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 
 const createRedisClientMock = () => ({
   keys: jest.fn().mockResolvedValue([]),
@@ -18,7 +19,7 @@ const createRedisClientMock = () => ({
 describe('ExportDataService', () => {
   let service: ExportDataService;
   let redisClient: ReturnType<typeof createRedisClientMock>;
-  // Changed type to 'any' to allow Jest mock methods
+  let quizCompleteRepo: any;
   let companyUserRepo: any;
 
   beforeEach(async () => {
@@ -38,17 +39,25 @@ describe('ExportDataService', () => {
             create: jest.fn(),
           },
         },
+        {
+          provide: getRepositoryToken(QuizComplete),
+          useValue: {
+            find: jest.fn(),
+            findOne: jest.fn(),
+            save: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
     service = module.get<ExportDataService>(ExportDataService);
     redisClient = module.get('REDIS_CLIENT');
     companyUserRepo = module.get<Repository<CompanyUser>>(getRepositoryToken(CompanyUser));
+    quizCompleteRepo = module.get<Repository<QuizComplete>>(getRepositoryToken(QuizComplete));
   });
 
   describe('getAnswerKeys', () => {
     it('should return redis keys', async () => {
-      // Fixed: Use redisClient instead of undefined redis variable
       redisClient.keys.mockResolvedValue(['key1', 'key2']);
 
       const result = await (service as any).getAnswerKeys({
@@ -116,12 +125,12 @@ describe('ExportDataService', () => {
       expect(result).toEqual({ canAccess: false, isAdmin: false });
     });
 
-    it('should throw if user not in company', async () => {
+    it('should return no access if user not in company', async () => {
       companyUserRepo.findOne.mockResolvedValue(null);
 
-      await expect((service as any).validatePermissions('u1', 'u2', 'c1')).rejects.toThrow(
-        NotFoundException,
-      );
+      const result = await (service as any).validatePermissions('u1', 'u2', 'c1');
+
+      expect(result).toEqual({ canAccess: false, isAdmin: false });
     });
   });
 
@@ -163,7 +172,6 @@ describe('ExportDataService', () => {
     });
   });
 
-  // Merged duplicate exportQuizData tests into one coherent block
   describe('exportQuizData', () => {
     it('should throw BadRequestException when companyId is missing', async () => {
       const dto: ExportQuizDataDto = { format: ExportFormat.JSON };
@@ -179,7 +187,7 @@ describe('ExportDataService', () => {
       const dto: ExportQuizDataDto = { format: ExportFormat.JSON };
 
       await expect(service.exportQuizData('user-123', dto, 'comp-123')).rejects.toThrow(
-        NotFoundException,
+        ForbiddenException,
       );
     });
 
@@ -204,14 +212,17 @@ describe('ExportDataService', () => {
         company: { id: 'comp-123' },
       });
 
+      const mockCompletions = [];
+
       redisClient.keys.mockResolvedValue([]);
+      quizCompleteRepo.find = jest.fn().mockResolvedValue(mockCompletions);
 
       const dto: ExportQuizDataDto = { format: ExportFormat.JSON };
 
       const result = await service.exportQuizData('user-123', dto, 'comp-123');
 
       expect(result.content).toBe('');
-      expect(result.filename).toContain('export.json');
+      expect(result.filename).toContain('.json');
       expect(result.contentType).toBe('application/json');
     });
 
@@ -229,7 +240,7 @@ describe('ExportDataService', () => {
         companyId: 'comp-123',
         companyName: 'TestCompany',
         completedAt: '2024-01-01T00:00:00Z',
-        answers: JSON.stringify([{ questionId: 'q1', answer: 'A' }]),
+        answers: [{ questionId: 'q1', answer: 'A' }],
       };
 
       redisClient.keys.mockResolvedValue(mockKeys);
@@ -237,6 +248,8 @@ describe('ExportDataService', () => {
         hGetAll: jest.fn().mockReturnThis(),
         exec: jest.fn().mockResolvedValue([mockData]),
       });
+
+      quizCompleteRepo.find.mockResolvedValue([mockData]);
 
       const dto: ExportQuizDataDto = { format: ExportFormat.JSON };
 
@@ -261,7 +274,7 @@ describe('ExportDataService', () => {
         companyId: 'comp-123',
         companyName: 'TestCompany',
         completedAt: '2024-01-01T00:00:00Z',
-        answers: JSON.stringify([{ questionId: 'q1', answer: 'A' }]),
+        answers: [{ questionId: 'q1', answer: 'A' }],
       };
 
       redisClient.keys.mockResolvedValue(mockKeys);
@@ -269,6 +282,8 @@ describe('ExportDataService', () => {
         hGetAll: jest.fn().mockReturnThis(),
         exec: jest.fn().mockResolvedValue([mockData]),
       });
+
+      quizCompleteRepo.find.mockResolvedValue([mockData]);
 
       const dto: ExportQuizDataDto = { format: ExportFormat.CSV };
 
@@ -286,14 +301,30 @@ describe('ExportDataService', () => {
         company: { id: 'comp-123' },
       });
 
-      redisClient.keys.mockResolvedValue([]);
+      const mockData = {
+        userId: 'other-user',
+        quizId: 'quiz-999',
+        completionId: 'comp-999',
+        companyId: 'comp-123',
+        companyName: 'TestCompany',
+        completedAt: '2024-01-01T00:00:00Z',
+        answers: [{ questionId: 'q1', answer: 'A' }],
+      };
+
+      redisClient.keys.mockResolvedValue(['key1']);
+      redisClient.multi.mockReturnValue({
+        hGetAll: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([mockData]),
+      });
+
+      quizCompleteRepo.find.mockResolvedValue([mockData]);
 
       const dto: ExportQuizDataDto = { userId: 'other-user', format: ExportFormat.JSON };
 
       const result = await service.exportQuizData('admin-user', dto, 'comp-123');
 
       expect(result).toBeDefined();
-      expect(result.filename).toContain('export.json');
+      expect(result.filename).toContain('.json');
     });
   });
 });

@@ -3,6 +3,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { RatingService } from './rating.service';
 import { QuizComplete } from 'src/db/entity/complete_quize.entity';
+import { CompanyUser } from 'src/db/entity/company_user.entity';
 
 const mockQuizCompletions: any[] = [
   {
@@ -29,7 +30,11 @@ describe('RatingService', () => {
   let service: RatingService;
   let repository: Repository<QuizComplete>;
 
-  const mockRepository = {
+  const mockQuizRepository = {
+    find: jest.fn(),
+  };
+
+  const mockCompanyUserRepository = {
     find: jest.fn(),
   };
 
@@ -39,7 +44,11 @@ describe('RatingService', () => {
         RatingService,
         {
           provide: getRepositoryToken(QuizComplete),
-          useValue: mockRepository,
+          useValue: mockQuizRepository,
+        },
+        {
+          provide: getRepositoryToken(CompanyUser),
+          useValue: mockCompanyUserRepository,
         },
       ],
     }).compile();
@@ -57,104 +66,125 @@ describe('RatingService', () => {
   });
 
   describe('getAllUserRatingsInCompany', () => {
-    it('should return empty array when no completions found', async () => {
-      mockRepository.find.mockResolvedValue([]);
-      const result = await service.getAllUserRatingsInCompany('NonExistent');
+    it('should return empty array when no users found', async () => {
+      mockCompanyUserRepository.find.mockResolvedValue([]);
+
+      const result = await service.getAllUserRatingsInCompany('Acme');
+
       expect(result).toEqual([]);
-      expect(repository.find).toHaveBeenCalledWith({
-        where: { company: { name: 'NonExistent' } },
+      expect(mockCompanyUserRepository.find).toHaveBeenCalledWith({
+        where: { company: { name: 'Acme' } },
         relations: ['user'],
-        select: ['user', 'correctAnswers', 'totalQuestions'],
       });
     });
 
-    it('should aggregate ratings per user', async () => {
-      mockRepository.find.mockResolvedValue(mockQuizCompletions);
-      const result = await service.getAllUserRatingsInCompany('Acme');
-      expect(result).toHaveLength(2);
-      expect(result).toContainEqual({ userName: 'John Doe', rating: 0.7 });
-      expect(result).toContainEqual({ userName: 'Jane Smith', rating: 0.9 });
-    });
-
-    it('should handle multiple completions by same user', async () => {
-      const completions = [
+    it('should return company users ratings', async () => {
+      mockCompanyUserRepository.find.mockResolvedValue([
         {
-          correctAnswers: 5,
-          totalQuestions: 10,
-          company: { name: 'Acme' },
-          user: { id: 'user1', firstName: 'John', secondName: 'Doe' },
+          user: { firstName: 'John', secondName: 'Doe' },
+          overAllRating: 0.7,
+          totalQuestionsAnswered: 20,
+          totalCorrectAnswers: 14,
         },
         {
-          correctAnswers: 7,
-          totalQuestions: 10,
-          company: { name: 'Acme' },
-          user: { id: 'user1', firstName: 'John', secondName: 'Doe' },
+          user: { firstName: 'Jane', secondName: 'Smith' },
+          overAllRating: 0.9,
+          totalQuestionsAnswered: 10,
+          totalCorrectAnswers: 9,
         },
-        {
-          correctAnswers: 9,
-          totalQuestions: 10,
-          company: { name: 'Acme' },
-          user: { id: 'user1', firstName: 'John', secondName: 'Doe' },
-        },
-      ];
-      mockRepository.find.mockResolvedValue(completions);
-      const result = await service.getAllUserRatingsInCompany('Acme');
-      expect(result).toHaveLength(1);
-      expect(result[0]).toEqual({ userName: 'John Doe', rating: 0.7 });
-    });
-
-    it('should return 0 rating when totalQuestions is 0', async () => {
-      mockRepository.find.mockResolvedValue([
-        {
-          correctAnswers: 0,
-          totalQuestions: 0,
-          company: { name: 'Acme' },
-          user: { id: 'user1', firstName: 'John', secondName: 'Doe' },
-        } as any,
       ]);
+
       const result = await service.getAllUserRatingsInCompany('Acme');
-      expect(result).toEqual([{ userName: 'John Doe', rating: 0 }]);
+
+      expect(result).toEqual([
+        {
+          userName: 'John Doe',
+          rating: 0.7,
+          totalQuestions: 20,
+          correctAnswers: 14,
+        },
+        {
+          userName: 'Jane Smith',
+          rating: 0.9,
+          totalQuestions: 10,
+          correctAnswers: 9,
+        },
+      ]);
+    });
+
+    it('should return 0 values when rating data is missing', async () => {
+      mockCompanyUserRepository.find.mockResolvedValue([
+        {
+          user: { firstName: 'John', secondName: 'Doe' },
+          overAllRating: null,
+          totalQuestionsAnswered: null,
+          totalCorrectAnswers: null,
+        },
+      ]);
+
+      const result = await service.getAllUserRatingsInCompany('Acme');
+
+      expect(result).toEqual([
+        {
+          userName: 'John Doe',
+          rating: 0,
+          totalQuestions: 0,
+          correctAnswers: 0,
+        },
+      ]);
     });
   });
 
   describe('getSystemGlobalRating', () => {
     it('should return empty array when no completions found', async () => {
-      mockRepository.find.mockResolvedValue([]);
+      mockQuizRepository.find.mockResolvedValue([]);
+
       const result = await service.getSystemGlobalRating();
+
       expect(result).toEqual([]);
-      expect(repository.find).toHaveBeenCalledWith({
+      expect(mockQuizRepository.find).toHaveBeenCalledWith({
         relations: ['user'],
-        select: ['user', 'correctAnswers', 'totalQuestions'],
       });
     });
 
-    it('should return all users with their ratings', async () => {
-      const allCompletions = [
-        ...mockQuizCompletions,
+    it('should calculate rating for users', async () => {
+      mockQuizRepository.find.mockResolvedValue([
         {
-          correctAnswers: 5,
+          correctAnswers: 8,
           totalQuestions: 10,
-          company: { name: 'Other' },
-          user: { id: 'user3', firstName: 'Bob', secondName: 'Wilson' },
-        } as any,
-      ];
-      mockRepository.find.mockResolvedValue(allCompletions);
+          user: { id: '1', firstName: 'John', secondName: 'Doe' },
+        },
+        {
+          correctAnswers: 6,
+          totalQuestions: 10,
+          user: { id: '1', firstName: 'John', secondName: 'Doe' },
+        },
+        {
+          correctAnswers: 9,
+          totalQuestions: 10,
+          user: { id: '2', firstName: 'Jane', secondName: 'Smith' },
+        },
+      ]);
+
       const result = await service.getSystemGlobalRating();
-      expect(result).toHaveLength(3);
-      expect(result).toContainEqual({ userName: 'John Doe', rating: 0.7 });
-      expect(result).toContainEqual({ userName: 'Jane Smith', rating: 0.9 });
-      expect(result).toContainEqual({ userName: 'Bob Wilson', rating: 0.5 });
+
+      expect(result).toEqual([
+        { userName: 'John Doe', rating: 0.7 },
+        { userName: 'Jane Smith', rating: 0.9 },
+      ]);
     });
 
     it('should return 0 rating when totalQuestions is 0', async () => {
-      mockRepository.find.mockResolvedValue([
+      mockQuizRepository.find.mockResolvedValue([
         {
           correctAnswers: 0,
           totalQuestions: 0,
-          user: { id: 'user1', firstName: 'John', secondName: 'Doe' },
-        } as any,
+          user: { id: '1', firstName: 'John', secondName: 'Doe' },
+        },
       ]);
+
       const result = await service.getSystemGlobalRating();
+
       expect(result).toEqual([{ userName: 'John Doe', rating: 0 }]);
     });
   });
