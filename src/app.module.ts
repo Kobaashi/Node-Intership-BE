@@ -24,6 +24,7 @@ import { AnalyticsModule } from './app/analytics/analytics.module';
 import { NotificationModule } from './app/notification/notification.module';
 import { NotificationController } from './app/notification/notification.controller';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     AnalyticsModule,
     NotificationModule,
     EventEmitterModule.forRoot(),
+    ScheduleModule.forRoot(),
   ],
   controllers: [
     AppController,

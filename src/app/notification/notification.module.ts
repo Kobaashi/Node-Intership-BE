@@ -15,16 +15,20 @@ import { RequestModule } from '../company/company_actions/request/request.module
 import { AuthModule } from '../auth/auth.module';
 import { JwtModule } from '@nestjs/jwt';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
+import { UserModule } from '../user/user.module';
+import { QuizAvailableJob } from 'src/shared/job/quiz-available.job';
+import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Notification, CompanyUser]),
+    TypeOrmModule.forFeature([Notification, CompanyUser, QuizComplete]),
     CompanyModule,
     EventEmitterModule.forRoot(),
     InvitationModule,
     AuthModule,
     UserInvitationModule,
     UserRequestModule,
+    UserModule,
     RequestModule,
     JwtModule.register({
       secret: process.env.JWT_SECRET || 'your-secret-key',
@@ -32,7 +36,7 @@ import { CompanyUser } from 'src/db/entity/company_user.entity';
     }),
   ],
   controllers: [NotificationController],
-  providers: [NotificationService, NotificationGateWay, NotificationListener],
+  providers: [NotificationService, NotificationGateWay, NotificationListener, QuizAvailableJob],
   exports: [NotificationService],
 })
 export class NotificationModule {}
