@@ -89,10 +89,10 @@ export class NotificationService {
   async getCompanyUserIds(userId: string, companyId: string): Promise<string[]> {
     const company = await this.companyService.getCompanyById(userId, companyId);
 
-    if (!company) {
+    if (!company.data) {
       throw new NotFoundException('Company not found');
     }
 
-    return company.companyUsers.map((cu) => cu.user.id);
+    return company.data.companyUsers.map((cu) => cu.user.id);
   }
 }
