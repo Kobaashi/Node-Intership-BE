@@ -1,11 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UserService } from './user.service';
-import { UserController } from './user.controller';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from 'src/db/entity/user.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { BadRequestException } from '@nestjs/common';
+import { UserSession } from 'src/db/entity/userSession.entity';
 
 const mockRepo = {
   find: jest.fn(),
@@ -219,10 +219,22 @@ describe('createUser', () => {
     createUser: jest.fn(),
   };
 
+  const mockResponse = {
+    cookie: jest.fn(),
+  } as any;
+
+  const mockSessionRepo = {
+    create: jest.fn(),
+    save: jest.fn(),
+    update: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module = await Test.createTestingModule({
       providers: [
         { provide: UserService, useValue: mockUserService },
+        { provide: getRepositoryToken(User), useValue: mockRepo },
+        { provide: getRepositoryToken(UserSession), useValue: mockSessionRepo },
         { provide: PaginationService, useValue: mockPaginationService },
       ],
     }).compile();
@@ -252,7 +264,7 @@ describe('createUser', () => {
       message: 'Successfully fetched all users',
     });
 
-    const response = await service.createUser(mockUser);
+    const response = await service.createUser(mockUser, mockResponse);
 
     expect(response).toEqual({
       status_code: 200,

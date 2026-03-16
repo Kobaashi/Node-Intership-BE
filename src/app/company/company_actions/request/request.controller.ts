@@ -1,11 +1,10 @@
-import { Body, Controller, Delete, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { RequestService } from './request.service';
-import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
 import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
 import { Role } from 'src/shared/enum/role.enum';

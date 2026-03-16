@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, UseGuards } from '@nestjs/common';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { UserRequestService } from './user_request.service';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';

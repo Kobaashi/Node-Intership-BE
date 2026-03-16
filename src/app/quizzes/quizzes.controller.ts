@@ -7,14 +7,12 @@ import {
   Param,
   Patch,
   Post,
-  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
-import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { QuizzesService } from './quizzes.service';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';

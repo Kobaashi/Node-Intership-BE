@@ -1,5 +1,4 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { Repository } from 'typeorm';
 import type { Response } from 'express';
 import { ExportDataController } from './export-data.controller';
 import { getRepositoryToken } from '@nestjs/typeorm';

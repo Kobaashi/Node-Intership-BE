@@ -1,6 +1,5 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
-import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 import { CompanyUserService } from './company_user.service';
 import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';

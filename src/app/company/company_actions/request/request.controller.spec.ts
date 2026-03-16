@@ -6,7 +6,6 @@ import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { UserRequest } from 'src/db/entity/request.entity';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
-import { Status } from 'src/shared/enum/status.enum';
 import { ExecutionContext } from '@nestjs/common';
 import { OwnerGuard } from 'src/shared/service/guard/owner.guard';
 

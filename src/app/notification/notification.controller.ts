@@ -9,7 +9,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { NotificationService } from './notification.service';
-import { NewNotificationDto } from 'src/shared/dto/notifications/notification.dto';
 import { Notification } from 'src/db/entity/notification.entity';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
@@ -19,10 +18,7 @@ import { CompanyService } from '../company/company.service';
 @UseGuards(Jwt_Auth0Guard)
 @Controller('notifications')
 export class NotificationController {
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly companyService: CompanyService,
-  ) {}
+  constructor(private readonly notificationService: NotificationService) {}
 
   @Get()
   async getMyNotifications(@CurrentUser() user: UserFromJwt): Promise<Notification[]> {

@@ -4,7 +4,6 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { CompanyService } from '../../company.service';
 import { UserService } from 'src/app/user/user.service';
-import { Repository } from 'typeorm';
 import { Role } from 'src/shared/enum/role.enum';
 
 describe('CompanyUserService', () => {

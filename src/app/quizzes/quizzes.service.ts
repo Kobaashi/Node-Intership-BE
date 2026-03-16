@@ -12,11 +12,7 @@ import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Quiz, QuizAnswerOption, QuizQuestion } from 'src/db/entity/quizzes.entity';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
 import { QuizOverviewDto, QuizResponseDto } from 'src/shared/dto/quiz/quizRespone.dto';
-import {
-  UpdateAnswerOptionDto,
-  UpdateQuestionDto,
-  UpdateQuizDto,
-} from 'src/shared/dto/quiz/updateQuiz.dto';
+import { UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
 import { Role } from 'src/shared/enum/role.enum';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { In, MoreThan, Repository } from 'typeorm';

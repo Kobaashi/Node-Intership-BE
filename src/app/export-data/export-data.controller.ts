@@ -1,6 +1,5 @@
 import { Controller, Get, Headers, Logger, Query, Res, UseGuards } from '@nestjs/common';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
-import { RoleGuard } from 'src/shared/service/guard/role.guard';
 import { ExportDataService } from './export-data.service';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';

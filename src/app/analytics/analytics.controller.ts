@@ -1,12 +1,10 @@
-// src/analytics/analytics.controller.ts
-import { Controller, Get, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AnalyticsService } from './analytics.service';
 import {
   UserAnalyticsDto,
   CompanyUserDto,
   QuizDynamicsDto,
-  UserIdParamDto,
 } from 'src/shared/dto/analytics/analytics.dto';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';

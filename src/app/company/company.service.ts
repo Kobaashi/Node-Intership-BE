@@ -2,11 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { InjectRepository } from '@nestjs/typeorm';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyDto } from 'src/shared/dto/company/company.dto';
-import {
-  PaginatedCompanyResponse,
-  SingleCompanyFailureResponse,
-  SingleCompanyResponse,
-} from 'src/shared/dto/company/company_response.dto';
+import { SingleCompanyResponse } from 'src/shared/dto/company/company_response.dto';
 import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { Repository } from 'typeorm';
 import { UserService } from '../user/user.service';
@@ -14,7 +10,6 @@ import { PaginationResult } from 'src/shared/interface/pagination.interface';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { Role } from 'src/shared/enum/role.enum';
-import { isUUID, IsUUID } from 'class-validator';
 
 @Injectable()
 export class CompanyService {

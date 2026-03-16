@@ -6,7 +6,6 @@ import { RequestController } from './request.controller';
 import { RequestService } from './request.service';
 import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
-import { CompanyUserService } from '../company_user/company_user.service';
 import { CompanyUserModule } from '../company_user/company_user.module';
 
 @Module({

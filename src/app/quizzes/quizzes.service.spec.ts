@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository, In, MoreThan } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   NotFoundException,
   UnauthorizedException,
@@ -8,7 +8,6 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-
 import { QuizzesService } from './quizzes.service';
 import { Quiz, QuizQuestion, QuizAnswerOption } from 'src/db/entity/quizzes.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
@@ -20,12 +19,8 @@ import { CompanyService } from '../company/company.service';
 import { RedisService } from 'src/shared/service/redis/redis.service';
 import { Role } from 'src/shared/enum/role.enum';
 import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
-import {
-  UpdateQuizDto,
-  UpdateQuestionDto,
-  UpdateAnswerOptionDto,
-} from 'src/shared/dto/quiz/updateQuiz.dto';
-import { CompleteQuizDto, QuizAnswerDto } from 'src/shared/dto/quiz/complete_quiz.dto';
+import { UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
+import { CompleteQuizDto } from 'src/shared/dto/quiz/complete_quiz.dto';
 
 const mockUser = {
   id: 'user-123',

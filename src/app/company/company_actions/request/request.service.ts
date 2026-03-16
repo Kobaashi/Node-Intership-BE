@@ -12,7 +12,6 @@ import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Status } from 'src/shared/enum/status.enum';
-import { User } from 'src/db/entity/user.entity';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUserService } from '../company_user/company_user.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';

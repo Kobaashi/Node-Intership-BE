@@ -1,5 +1,5 @@
 import { NotificationCategory, NotificationType } from 'src/shared/enum/notification.enum';
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity } from 'typeorm';
 import { Base } from './base.entity';
 
 @Entity()

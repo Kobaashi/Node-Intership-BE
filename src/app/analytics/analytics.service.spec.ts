@@ -9,7 +9,6 @@ import { CompanyUser } from 'src/db/entity/company_user.entity';
 
 describe('AnalyticsService', () => {
   let service: AnalyticsService;
-  // Change types to 'any' to allow Jest mock methods (mockResolvedValue, etc.)
   let quizCompleteRepo: any;
   let userRepo: any;
   let quizRepo: any;
@@ -69,9 +68,6 @@ describe('AnalyticsService', () => {
     expect(service).toBeDefined();
   });
 
-  /* ============================================================
-     calculateScore
-  ============================================================ */
   describe('calculateScore', () => {
     it('should calculate percentage correctly', () => {
       const result = (service as any).calculateScore(5, 10);
@@ -84,9 +80,6 @@ describe('AnalyticsService', () => {
     });
   });
 
-  /* ============================================================
-     groupByDate
-  ============================================================ */
   describe('groupByDate', () => {
     it('should group quiz completions by date and average scores', () => {
       const completions = [
@@ -99,12 +92,8 @@ describe('AnalyticsService', () => {
     });
   });
 
-  /* ============================================================
-     getUserIdsForCompany
-  ============================================================ */
   describe('getUserIdsForCompany', () => {
     it('should return array of userIds', async () => {
-      // Fixed: mockResolve -> mockResolvedValue
       companyUserRepo.find.mockResolvedValue([
         { user: { id: 'u1' } },
         { user: { id: 'u2' } },
@@ -115,9 +104,6 @@ describe('AnalyticsService', () => {
     });
   });
 
-  /* ============================================================
-     getUserPersonalAnalytics
-  ============================================================ */
   describe('getUserPersonalAnalytics', () => {
     const userId = 'u1';
 
@@ -152,9 +138,6 @@ describe('AnalyticsService', () => {
     });
   });
 
-  /* ============================================================
-     getCompanyUsersAnalytics
-  ============================================================ */
   describe('getCompanyUsersAnalytics', () => {
     const companyId = 'c1';
 
@@ -177,9 +160,6 @@ describe('AnalyticsService', () => {
     });
   });
 
-  /* ============================================================
-     getCompanyOverallDynamics
-  ============================================================ */
   describe('getCompanyOverallDynamics', () => {
     const companyId = 'c1';
 

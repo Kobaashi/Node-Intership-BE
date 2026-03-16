@@ -6,7 +6,6 @@ import { CompanyInvitation } from 'src/db/entity/invitation.entity';
 import { CompanyService } from '../../company.service';
 import { Company } from 'src/db/entity/company.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
-import { UserModule } from 'src/app/user/user.module';
 import { UserService } from 'src/app/user/user.service';
 import { User } from 'src/db/entity/user.entity';
 import { CompanyUserController } from './company_user.controller';

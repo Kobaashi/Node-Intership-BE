@@ -1,7 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-
 import { QuizzesController } from './quizzes.controller';
 import { QuizzesService } from './quizzes.service';
 import { Quiz, QuizQuestion, QuizAnswerOption } from 'src/db/entity/quizzes.entity';
@@ -13,10 +11,6 @@ import { UserService } from '../user/user.service';
 import { CompanyService } from '../company/company.service';
 import { RedisService } from 'src/shared/service/redis/redis.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Role } from 'src/shared/enum/role.enum';
-import { NewQuizDto } from 'src/shared/dto/quiz/quiz.dto';
-import { UpdateQuizDto } from 'src/shared/dto/quiz/updateQuiz.dto';
-import { CompleteQuizDto } from 'src/shared/dto/quiz/complete_quiz.dto';
 
 const createRedisServiceMock = () => ({
   get: jest.fn().mockResolvedValue(null),

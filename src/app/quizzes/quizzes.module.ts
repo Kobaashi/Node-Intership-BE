@@ -14,7 +14,6 @@ import { QuizComplete } from 'src/db/entity/complete_quize.entity';
 import { CompanyModule } from '../company/company.module';
 import { User } from 'src/db/entity/user.entity';
 import { RedisModule } from 'src/shared/service/redis/redis.module';
-import { CompanyRoleGuard } from 'src/shared/service/guard/company_role.guard';
 
 @Module({
   imports: [

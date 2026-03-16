@@ -8,7 +8,7 @@ import {
   Param,
   Post,
   Put,
-  Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
@@ -22,6 +22,7 @@ import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator'
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { Pagination } from 'src/shared/service/decorator/parination.decorator';
 import type { QueryPagination } from 'src/shared/interface/pagination.interface';
+import type { Response } from 'express';
 
 @ApiTags('User')
 @Controller('user')
@@ -70,8 +71,9 @@ export class UserController {
   @ApiResponse({ status: 201, description: 'User created', type: UserResponse })
   async createUser(
     @Body() userDto: CreateUserDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<{ users: UserResponse[]; message: string }> {
-    const savedUser = await this.userService.createUser(userDto);
+    const savedUser = await this.userService.createUser(userDto, res);
 
     return {
       users: [savedUser],

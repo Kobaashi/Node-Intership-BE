@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Req,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { User } from 'src/db/entity/user.entity';
 import { DeepPartial, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -14,12 +7,14 @@ import { UserResponse } from 'src/shared/dto/user/user_response.dto';
 import { CreateUserDto } from 'src/shared/dto/user/create_user.dto';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
-import * as express from 'express';
 import * as jwt from 'jsonwebtoken';
 import { Auth0Profile } from 'src/shared/interface/auth0.interface';
 import { randomBytes } from 'crypto';
 import { UpdateUserDto } from 'src/shared/dto/user/update.dto';
 import { isUUID } from 'class-validator';
+import { UserSession } from 'src/db/entity/userSession.entity';
+import * as crypto from 'crypto';
+import { Response } from 'express';
 
 @Injectable()
 export class UserService {
@@ -30,6 +25,8 @@ export class UserService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly paginationService: PaginationService,
+    @InjectRepository(UserSession)
+    private readonly userSessionRepository: Repository<UserSession>,
   ) {}
 
   async getUsers(page = 1, limit = 5): Promise<PaginationResult<User>> {
@@ -80,7 +77,7 @@ export class UserService {
     }
   }
 
-  async createUser(createUserDto: CreateUserDto): Promise<UserResponse> {
+  async createUser(createUserDto: CreateUserDto, res: Response): Promise<UserResponse> {
     const passwordHash = await bcrypt.hash(createUserDto.password, UserService.BCRYPT_SALT_ROUNDS);
 
     const existingEmail = await this.userRepository.findOne({
@@ -107,6 +104,11 @@ export class UserService {
       const savedUser = await this.userRepository.save(newUser);
 
       this.logger.log(`User successfully created: id=${savedUser.id}, email=${savedUser.email}`);
+
+      const accessToken = this.generateAccessToken(savedUser);
+      const refreshToken = await this.generateRefreshToken(savedUser);
+
+      this.setTokensCookies(res, accessToken, refreshToken);
 
       return savedUser;
     } catch (error) {
@@ -169,5 +171,47 @@ export class UserService {
       this.logger.error(`Error deleting user with id ${id}: ${error.message}`);
       throw new BadRequestException('Cannot delete user');
     }
+  }
+
+  private generateAccessToken(user: User): string {
+    return jwt.sign({ id: user.id, email: user.email }, process.env.TOKEN_SECRET!, {
+      expiresIn: '1h',
+    });
+  }
+
+  private async generateRefreshToken(user: User): Promise<string> {
+    const refreshtoken = crypto.randomBytes(64).toString('hex');
+    const refreshTokenHash = await bcrypt.hash(refreshtoken, UserService.BCRYPT_SALT_ROUNDS);
+
+    await this.userSessionRepository.update({ userId: user.id, revoked: false }, { revoked: true });
+
+    const session = this.userSessionRepository.create({
+      userId: user.id,
+      refreshTokenHash,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      auth0Id: user.auth0Id ?? undefined,
+      revoked: false,
+    });
+
+    await this.userSessionRepository.save(session);
+
+    return refreshtoken;
+  }
+
+  private setTokensCookies(res: Response, accessToken: string, refreshToken: string) {
+    const isProd = process.env.NODE_ENV === 'production';
+
+    res.cookie('accessToken', accessToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      secure: isProd,
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      sameSite: 'lax',
+    });
   }
 }

@@ -4,10 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Company } from 'src/db/entity/company.entity';
 import { CompanyUser } from 'src/db/entity/company_user.entity';
 import { PaginationService } from 'src/shared/service/pagination/pagination.service';
-import { Repository } from 'typeorm';
-import { LoginResponse } from 'src/shared/dto/auth/login_response.dto';
 import { UserService } from '../user/user.service';
-import { exec } from 'node:child_process';
 
 describe('CompanyService', () => {
   let service: CompanyService;

@@ -1,4 +1,3 @@
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { config } from 'dotenv';
 import { MyTypeOrmLogger } from 'src/shared/service/logger/logger.service';
 import { DataSource, DataSourceOptions } from 'typeorm';

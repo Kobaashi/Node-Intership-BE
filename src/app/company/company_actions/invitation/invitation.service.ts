@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { CompanyInvitation } from 'src/db/entity/invitation.entity';
 import { UserService } from 'src/app/user/user.service';
 import { CompanyService } from 'src/app/company/company.service';
@@ -9,7 +9,6 @@ import { SendDto } from 'src/shared/dto/invitation/send_invatation.dto';
 import { ActionResponseDto } from 'src/shared/dto/invitation/invitation_response.dto';
 import { Company } from 'src/db/entity/company.entity';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { use } from 'passport';
 import { PaginationResult } from 'src/shared/interface/pagination.interface';
 
 @Injectable()
