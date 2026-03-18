@@ -1,4 +1,4 @@
-name: Build and Deploy Node-Intership-BE
+name: Deploy Node-Intership-BE
 
 on:
   push:
@@ -36,7 +36,13 @@ jobs:
       - name: Check build output
         run: ls -la dist/
 
-      - name: Clean remote backend before deploy
+      - name: Prepare deploy folder
+        run: |
+          mkdir -p deploy_backend
+          cp -R dist/* deploy_backend/
+          cp package.json yarn.lock ecosystem.config.js deploy_backend/
+
+      - name: Clean remote backend
         uses: appleboy/ssh-action@v0.1.5
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -54,15 +60,12 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
-          source: |
-            dist
-            package.json
-            yarn.lock
-            ecosystem.config.js
+          source: deploy_backend/
           target: /home/ec2-user/backend
           strip_components: 0
           overwrite: true
           debug: true
+          rm: true
 
       - name: Restart backend
         uses: appleboy/ssh-action@v0.1.5
@@ -73,7 +76,7 @@ jobs:
           port: 22
           script: |
             cd /home/ec2-user/backend
-            echo "Installing production dependencies with retry"
+            echo "Installing production dependencies"
             n=0
             until [ $n -ge 3 ]
             do
