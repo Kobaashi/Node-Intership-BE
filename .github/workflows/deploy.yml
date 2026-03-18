@@ -17,7 +17,6 @@ jobs:
         uses: actions/setup-node@v3
         with:
           node-version: '20'
-          cache: 'yarn'
 
       - name: Install dependencies
         run: yarn install --frozen-lockfile
@@ -25,19 +24,8 @@ jobs:
       - name: Build project
         run: yarn build
 
-      - name: Debug: Verify build output
-        run: |
-          echo "Current directory: $(pwd)"
-          echo "Root project contents:"
-          ls -la
-          echo "Recursive contents of dist/:"
-          if [ -d "dist" ] && [ "$(ls -A dist 2>/dev/null)" ]; then
-            ls -laR dist/
-            echo "dist/ exists and contains files"
-          else
-            echo "ERROR: dist/ is empty or does not exist!"
-            exit 1
-          fi
+      - name: Check build output
+        run: ls -la dist/
 
       - name: Clean remote backend before deploy
         uses: appleboy/ssh-action@v0.1.5
@@ -47,10 +35,8 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
-            echo "Cleaning backend directory on server..."
-            mkdir -p /home/ec2-user/backend
+            echo "Cleaning backend directory before deploy"
             rm -rf /home/ec2-user/backend/*
-            echo "Cleanup completed"
 
       - name: Copy files to EC2
         uses: appleboy/scp-action@v0.1.5
@@ -60,7 +46,7 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           source: |
-            dist
+            dist/
             package.json
             yarn.lock
             ecosystem.config.js
@@ -77,14 +63,17 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
-            echo "Changing to backend directory..."
-            cd /home/ec2-user/backend || exit 1
-            echo "Installing production dependencies..."
+            echo "Changing to backend directory"
+            cd /home/ec2-user/backend
+
+            echo "Installing production dependencies"
             yarn install --production --frozen-lockfile
-            echo "Restarting PM2 process..."
+
+            echo "Restarting PM2 process"
             pm2 restart intership-backend --update-env || pm2 start ecosystem.config.js --only intership-backend
-            echo "Saving PM2 process list..."
+
+            echo "Saving PM2 process list"
             pm2 save
-            echo "PM2 process status:"
+
+            echo "PM2 process status"
             pm2 status
-            echo "Deploy completed successfully!"
