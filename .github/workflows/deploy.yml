@@ -18,16 +18,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Remove package-lock.json
-        run: rm -f package-lock.json
-
-      - name: Install dependencies with retry
+      - name: Install dependencies
         run: |
-          yarn config set network-timeout 600000
-          for i in 1 2 3; do
-            echo "Attempt $i: yarn install"
+          echo "Installing dependencies with retry"
+          n=0
+          until [ $n -ge 3 ]
+          do
             yarn install --frozen-lockfile && break
-            echo "yarn install failed, retrying..."
+            n=$((n+1))
+            echo "Retry $n..."
             sleep 5
           done
 
@@ -46,6 +45,7 @@ jobs:
           port: 22
           script: |
             rm -rf /home/ec2-user/backend/*
+            mkdir -p /home/ec2-user/backend
 
       - name: Copy files to EC2
         uses: appleboy/scp-action@v0.1.5
@@ -73,7 +73,16 @@ jobs:
           port: 22
           script: |
             cd /home/ec2-user/backend
-            yarn install --production --frozen-lockfile
+            echo "Installing production dependencies"
+            n=0
+            until [ $n -ge 3 ]
+            do
+              yarn install --production --frozen-lockfile && break
+              n=$((n+1))
+              echo "Retry $n..."
+              sleep 5
+            done
+            echo "Restarting PM2 process"
             pm2 restart intership-backend --update-env || pm2 start ecosystem.config.js --only intership-backend
             pm2 save
             pm2 status
