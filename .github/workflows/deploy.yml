@@ -1,4 +1,4 @@
-name: Deploy Node-Intership-BE
+name: Build and Deploy Node-Intership-BE
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - develop
 
 jobs:
-  deploy:
+  build_and_deploy:
     runs-on: ubuntu-latest
 
     steps:
@@ -55,7 +55,10 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           source: |
-            dist package.json yarn.lock ecosystem.config.js
+            dist
+            package.json
+            yarn.lock
+            ecosystem.config.js
           target: /home/ec2-user/backend
           strip_components: 0
           overwrite: true
@@ -70,7 +73,7 @@ jobs:
           port: 22
           script: |
             cd /home/ec2-user/backend
-            echo "Installing production dependencies"
+            echo "Installing production dependencies with retry"
             n=0
             until [ $n -ge 3 ]
             do
