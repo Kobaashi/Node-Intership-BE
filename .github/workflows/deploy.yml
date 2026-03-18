@@ -38,15 +38,21 @@ jobs:
             rm -rf /home/ec2-user/backend/*
 
       - name: Copy files to EC2
-        uses: appleboy/ssh-action@v0.1.5
+        uses: appleboy/scp-action@v0.1.5
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
-          script: |
-            mkdir -p /home/ec2-user/backend
-            rsync -avz dist/ package.json yarn.lock ecosystem.config.js /home/ec2-user/backend/
+          source: |
+            dist/
+            package.json
+            yarn.lock
+            ecosystem.config.js
+          target: /home/ec2-user/backend
+          strip_components: 0
+          overwrite: true
+          debug: true
 
       - name: Restart backend
         uses: appleboy/ssh-action@v0.1.5
