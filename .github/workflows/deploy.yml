@@ -35,25 +35,18 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
-            echo "Cleaning backend directory before deploy"
             rm -rf /home/ec2-user/backend/*
 
       - name: Copy files to EC2
-        uses: appleboy/scp-action@v0.1.5
+        uses: appleboy/ssh-action@v0.1.5
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
-          source: |
-            dist/
-            package.json
-            yarn.lock
-            ecosystem.config.js
-          target: /home/ec2-user/backend
-          strip_components: 0
-          overwrite: true
-          debug: true
+          script: |
+            mkdir -p /home/ec2-user/backend
+            rsync -avz dist/ package.json yarn.lock ecosystem.config.js /home/ec2-user/backend/
 
       - name: Restart backend
         uses: appleboy/ssh-action@v0.1.5
@@ -63,17 +56,8 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           script: |
-            echo "Changing to backend directory"
             cd /home/ec2-user/backend
-
-            echo "Installing production dependencies"
             yarn install --production --frozen-lockfile
-
-            echo "Restarting PM2 process"
             pm2 restart intership-backend --update-env || pm2 start ecosystem.config.js --only intership-backend
-
-            echo "Saving PM2 process list"
             pm2 save
-
-            echo "PM2 process status"
             pm2 status
