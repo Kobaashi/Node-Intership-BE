@@ -18,8 +18,18 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      - name: Remove package-lock.json
+        run: rm -f package-lock.json
+
+      - name: Install dependencies with retry
+        run: |
+          yarn config set network-timeout 600000
+          for i in 1 2 3; do
+            echo "Attempt $i: yarn install"
+            yarn install --frozen-lockfile && break
+            echo "yarn install failed, retrying..."
+            sleep 5
+          done
 
       - name: Build project
         run: yarn build
