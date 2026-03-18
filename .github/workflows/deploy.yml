@@ -55,10 +55,7 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
           source: |
-            dist/
-            package.json
-            yarn.lock
-            ecosystem.config.js
+            dist package.json yarn.lock ecosystem.config.js
           target: /home/ec2-user/backend
           strip_components: 0
           overwrite: true
