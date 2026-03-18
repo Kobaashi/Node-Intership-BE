@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { parse } from 'cookie';
@@ -14,10 +14,11 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req) => {
-          if (!req || !req.headers || !req.headers.cookie) return null;
+          if (!req?.headers?.cookie) return null;
           const cookies = parse(req.headers.cookie);
           return cookies.accessToken || null;
         },
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
       ]),
       ignoreExpiration: false,
       secretOrKey: secret,
@@ -25,10 +26,31 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   async validate(payload: UserFromJwt) {
-    const user = this.userService.getUserByEmail(payload.email);
+    console.log('🔐 [JwtStrategy] validate() called with payload:', {
+      email: payload?.email,
+      sub: payload?.sub,
+      id: payload?.id,
+    });
+
+    const userId = payload.id || payload.sub;
+    if (!userId) {
+      throw new UnauthorizedException('Invalid JWT payload: missing id/sub');
+    }
+
+    const user = await this.userService.getUserByIdOrAuth0Id(userId);
+
+    console.log('🔐 [JwtStrategy] User found:', user ? `id=${user.id}` : 'NOT FOUND');
+
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    return user;
+
+    return {
+      id: user.id,
+      email: user.email,
+      auth0Id: user.auth0Id,
+      firstName: user.firstName,
+      secondName: user.secondName,
+    };
   }
 }

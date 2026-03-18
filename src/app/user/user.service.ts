@@ -42,25 +42,18 @@ export class UserService {
 
   async getUserByIdOrAuth0Id(identifier: string): Promise<User | null> {
     try {
-      this.logger.log(`Fetching user with id: ${identifier}`);
-      let user: User | null = null;
-
-      if (isUUID(identifier)) {
-        user = await this.userRepository.findOne({
-          where: { id: identifier },
-          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
-        });
-      } else {
-        user = await this.userRepository.findOne({
-          where: { auth0Id: identifier },
-          select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
-        });
-      }
-
+      this.logger.log(`Fetching user with id or auth0Id: ${identifier}`);
+      const user = await this.userRepository.findOne({
+        where: [
+          { id: isUUID(identifier) ? identifier : undefined },
+          { auth0Id: !isUUID(identifier) ? identifier : undefined },
+        ],
+        select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+      });
       return user;
     } catch (error) {
-      this.logger.error(`Error fetching user by id ${identifier}: ${error.message}`);
-      throw new BadRequestException('Cannot fetch user by id');
+      this.logger.error(`Error fetching user by identifier ${identifier}`, error.stack);
+      throw new BadRequestException('Cannot fetch user');
     }
   }
 
@@ -70,7 +63,9 @@ export class UserService {
     const where: any = { email };
     try {
       this.logger.log(`Fetching user with email: ${email}`);
-      return this.userRepository.findOne({ where: { email } });
+      const user = await this.userRepository.findOne({ where: { email } });
+      console.log('📦 DB Result:', user ? `Found user ${user.id}` : '❌ User NOT FOUND');
+      return user;
     } catch (error) {
       this.logger.error(`Error fetching user by email ${email}: ${error.message}`);
       throw new BadRequestException('Cannot fetch user by email');

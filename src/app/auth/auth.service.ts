@@ -45,10 +45,13 @@ export class AuthService {
       }
     }
 
-    if (!user && auth0User?.email) {
-      user = await this.userService.getUserByEmail(auth0User.email);
+    if (!user && loginDto?.auth0Token) {
+      const payload = await this.verifyAuth0Token(loginDto.auth0Token);
+
+      user = await this.userService.getUserByIdOrAuth0Id(payload.sub);
+
       if (!user) {
-        throw new NotFoundException('Such user not found');
+        user = await this.userService.createUserFromAuth0(payload);
       }
     }
 
@@ -63,6 +66,20 @@ export class AuthService {
       email: user.email,
       message: 'Login successful',
     };
+  }
+
+  private async verifyAuth0Token(token: string): Promise<Auth0Profile> {
+    const res = await fetch(`https://${process.env.AUTH0_DOMAIN}/userinfo`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!res.ok) {
+      throw new UnauthorizedException('Invalid Auth0 token');
+    }
+
+    return res.json();
   }
 
   private generateAccessToken(user: User): string {

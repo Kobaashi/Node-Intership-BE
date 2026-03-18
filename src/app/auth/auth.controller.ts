@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from 'src/shared/dto/auth/login.dto';
 import * as express from 'express';
@@ -8,6 +19,8 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from 'src/shared/service/decorator/currentUser.decorator';
 import type { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { Jwt_Auth0Guard } from 'src/shared/service/guard/auth/jwt_auth0guard';
+import { UserService } from '../user/user.service';
+import { UserResponse } from 'src/shared/dto/user/user_response.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -24,9 +37,8 @@ export class AuthController {
   async login(
     @Res({ passthrough: true }) res: express.Response,
     @Body() loginDto?: LoginDto,
-    @CurrentUser() user?: Auth0Profile,
   ): Promise<LoginResponse> {
-    return await this.authService.login(loginDto, res, user);
+    return await this.authService.login(loginDto, res);
   }
 
   @Post('refresh-token')

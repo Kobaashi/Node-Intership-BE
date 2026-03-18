@@ -11,4 +11,8 @@ export class LoginDto {
   @IsOptional()
   @IsNotEmpty()
   password: string;
+
+  @IsString()
+  @IsOptional()
+  auth0Token?: string;
 }
