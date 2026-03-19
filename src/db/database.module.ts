@@ -25,7 +25,7 @@ import * as fs from 'fs';
 
           ssl: isSslEnabled
             ? {
-                rejectUnauthorized: false,
+                rejectUnauthorized: true,
                 ca: fs.readFileSync('/home/ec2-user/global-bundle.pem'),
               }
             : false,
