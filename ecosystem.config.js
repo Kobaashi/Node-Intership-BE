@@ -3,7 +3,7 @@ module.exports = {
     {
       name: 'intership-backend',
       script: 'main.js',
-      cwd: '/home/ec2-user/backend',
+      cwd: '/home/ec2-user/backend/deploy_backend',
 
       env_production: {
         NODE_ENV: 'production',
