@@ -17,30 +17,20 @@ jobs:
         uses: actions/setup-node@v3
         with:
           node-version: '20'
+          cache: 'yarn'
 
       - name: Install dependencies
-        run: |
-          echo "Installing dependencies with retry"
-          n=0
-          until [ $n -ge 3 ]
-          do
-            yarn install --frozen-lockfile && break
-            n=$((n+1))
-            echo "Retry $n..."
-            sleep 5
-          done
+        run: yarn install --frozen-lockfile
 
       - name: Build project
         run: yarn build
 
       - name: Check build output
-        run: ls -la dist/
-
-      - name: Prepare deploy folder
         run: |
-          mkdir -p deploy_backend
-          cp -R dist/* deploy_backend/
-          cp package.json yarn.lock ecosystem.config.js deploy_backend/
+          echo "=== Build output ==="
+          ls -la
+          echo "=== Main files ==="
+          ls -la main.js package.json ecosystem.config.js 2>/dev/null || true
 
       - name: Clean remote backend
         uses: appleboy/ssh-action@v0.1.5
@@ -60,12 +50,41 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           port: 22
-          source: deploy_backend/
+          source: |
+            main.js
+            main.js.map
+            main.d.ts
+            app.controller.js
+            app.controller.d.ts
+            app.controller.js.map
+            app.module.js
+            app.module.d.ts
+            app.module.js.map
+            app.service.js
+            app.service.d.ts
+            app.service.js.map
+            app/
+            db/
+            shared/
+            test/
+            package.json
+            yarn.lock
+            ecosystem.config.js
+            tsconfig.build.tsbuildinfo
           target: /home/ec2-user/backend
-          strip_components: 0
           overwrite: true
           debug: true
-          rm: true
+
+      - name: Install dependencies on EC2
+        uses: appleboy/ssh-action@v0.1.5
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            cd /home/ec2-user/backend
+            yarn install --production --frozen-lockfile
 
       - name: Restart backend
         uses: appleboy/ssh-action@v0.1.5
@@ -76,16 +95,9 @@ jobs:
           port: 22
           script: |
             cd /home/ec2-user/backend
-            echo "Installing production dependencies"
-            n=0
-            until [ $n -ge 3 ]
-            do
-              yarn install --production --frozen-lockfile && break
-              n=$((n+1))
-              echo "Retry $n..."
-              sleep 5
-            done
-            echo "Restarting PM2 process"
-            pm2 restart intership-backend --update-env || pm2 start ecosystem.config.js --only intership-backend
+            pm2 stop intership-backend || true
+            pm2 delete intership-backend || true
+            pm2 start ecosystem.config.js
             pm2 save
             pm2 status
+            echo "✅ Deploy completed!"
