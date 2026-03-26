@@ -15,6 +15,7 @@ import { isUUID } from 'class-validator';
 import { UserSession } from 'src/db/entity/userSession.entity';
 import * as crypto from 'crypto';
 import { Response } from 'express';
+import * as express from 'express';
 
 @Injectable()
 export class UserService {
@@ -48,7 +49,8 @@ export class UserService {
           { id: isUUID(identifier) ? identifier : undefined },
           { auth0Id: !isUUID(identifier) ? identifier : undefined },
         ],
-        select: ['id', 'firstName', 'secondName', 'email', 'auth0Id'],
+        select: ['id', 'firstName', 'secondName', 'email', 'auth0Id', 'companyUsers'],
+        relations: ['companyUsers', 'companyUsers.company'],
       });
       return user;
     } catch (error) {
@@ -193,18 +195,20 @@ export class UserService {
     return refreshtoken;
   }
 
-  private setTokensCookies(res: Response, accessToken: string, refreshToken: string) {
+  private setTokensCookies(res: express.Response, accessToken: string, refreshToken: string) {
     const isProd = process.env.NODE_ENV === 'production';
 
     res.cookie('accessToken', accessToken, {
       httpOnly: true,
       secure: isProd,
+      path: '/',
       maxAge: 60 * 60 * 1000,
       sameSite: 'lax',
     });
     res.cookie('refreshToken', refreshToken, {
       httpOnly: true,
       secure: isProd,
+      path: '/',
       maxAge: 7 * 24 * 60 * 60 * 1000,
       sameSite: 'lax',
     });

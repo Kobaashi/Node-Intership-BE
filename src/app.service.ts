@@ -4,6 +4,6 @@ import { Result } from './shared/interface/result.interface';
 @Injectable()
 export class AppService {
   async getFirstResult(): Promise<string> {
-    return 'null';
+    return 'Backend is healthy';
   }
 }
