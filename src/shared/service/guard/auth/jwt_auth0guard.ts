@@ -10,7 +10,6 @@ export class Jwt_Auth0Guard extends AuthGuard(['jwt', 'auth0']) {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const result = await super.canActivate(context);
     const request = context.switchToHttp().getRequest();
-
     return result as boolean;
   }
 

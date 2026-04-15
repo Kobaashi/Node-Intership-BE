@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -25,28 +26,40 @@ import { CompanyRoles } from 'src/shared/service/decorator/role.decorator';
 import { Role } from 'src/shared/enum/role.enum';
 import { Pagination } from 'src/shared/service/decorator/parination.decorator';
 import type { QueryPagination } from 'src/shared/interface/pagination.interface';
+import { User } from 'src/db/entity/user.entity';
 
 @ApiTags('Company')
 @Controller('company')
 export class CompanyController {
   constructor(private readonly companyService: CompanyService) {}
 
+  @UseGuards(Jwt_Auth0Guard)
   @Get()
-  @ApiOperation({ summary: 'Get all company with pagination' })
+  @ApiOperation({ summary: 'Get all companies with pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'own', required: false, type: Boolean, description: 'Show only my companies' })
   async getCompany(
     @Pagination() pagination: QueryPagination,
     @CurrentUser() user: UserFromJwt,
+    @Query('own') own?: string,
   ): Promise<PaginatedCompanyResponse> {
-    const result = await this.companyService.getCompany(user.id, pagination.page, pagination.limit);
+    if (!user) throw new UnauthorizedException('User not found');
+    const isOwn = own === 'true';
+
+    const result = await this.companyService.getCompany(
+      user.id,
+      pagination.page,
+      pagination.limit,
+      isOwn,
+    );
 
     return {
       company: result.data,
       page: result.page,
       limit: result.limit,
       total: result.total,
-      message: 'Fetched all company successfully with pagination',
+      message: 'Fetched companies successfully',
     };
   }
 

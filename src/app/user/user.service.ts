@@ -44,14 +44,21 @@ export class UserService {
   async getUserByIdOrAuth0Id(identifier: string): Promise<User | null> {
     try {
       this.logger.log(`Fetching user with id or auth0Id: ${identifier}`);
+
+      let whereCondition;
+
+      if (isUUID(identifier)) {
+        whereCondition = { id: identifier };
+      } else {
+        whereCondition = { auth0Id: identifier };
+      }
+
       const user = await this.userRepository.findOne({
-        where: [
-          { id: isUUID(identifier) ? identifier : undefined },
-          { auth0Id: !isUUID(identifier) ? identifier : undefined },
-        ],
-        select: ['id', 'firstName', 'secondName', 'email', 'auth0Id', 'companyUsers'],
-        relations: ['companyUsers', 'companyUsers.company'],
+        where: whereCondition,
+        select: ['id', 'firstName', 'secondName', 'email', 'auth0Id', 'companyUsers', 'sessions'],
+        relations: ['companyUsers', 'companyUsers.company', 'companyUsers.user'],
       });
+
       return user;
     } catch (error) {
       this.logger.error(`Error fetching user by identifier ${identifier}`, error.stack);

@@ -6,7 +6,7 @@ import { Quiz } from './quizzes.entity';
 
 @Entity('company')
 export class Company extends Base {
-  @Column({ unique: true })
+  @Column()
   name: string;
 
   @Column()

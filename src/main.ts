@@ -37,7 +37,7 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new AllExepctionFilter());
   app.enableCors({
-    origin: process.env.FRONTEND || 'http://192.168.0.102:3000',
+    origin: [process.env.FRONTEND!, 'http://192.168.0.102:3000'],
     methods: ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'],
     credentials: true,
   });

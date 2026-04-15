@@ -1,9 +1,9 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { parse } from 'cookie';
-import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 import { UserService } from 'src/app/user/user.service';
+import { UserFromJwt } from 'src/shared/interface/userFromJwt.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -14,8 +14,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req) => {
+          console.log('REQ HEADERS:', req?.headers);
           if (!req?.headers?.cookie) return null;
           const cookies = parse(req.headers.cookie);
+          console.log('COOKIE TOKEN:', cookies.accessToken);
           return cookies.accessToken || null;
         },
         ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -26,25 +28,19 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   async validate(payload: UserFromJwt) {
-    console.log('🔐 [JwtStrategy] validate() called with payload:', {
-      email: payload?.email,
-      sub: payload?.sub,
-      id: payload?.id,
-    });
-
-    const userId = payload.id || payload.sub;
+    console.log('JWT PAYLOAD:', payload);
+    const userId = payload.id ?? payload.sub;
     if (!userId) {
       throw new UnauthorizedException('Invalid JWT payload: missing id/sub');
     }
 
     const user = await this.userService.getUserByIdOrAuth0Id(userId);
-
-    console.log('🔐 [JwtStrategy] User found:', user ? `id=${user.id}` : 'NOT FOUND');
-
+    console.log('FOUND USER:', user);
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new UnauthorizedException('User not found');
     }
 
+    // Повертаємо чистий user без password
     return {
       id: user.id,
       email: user.email,

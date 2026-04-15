@@ -69,9 +69,11 @@ export class AuthController {
   @Post('logout')
   async logout(
     @CurrentUser() user: UserFromJwt,
+    @Req() req: express.Request,
     @Res({ passthrough: true }) res: express.Response,
   ) {
-    await this.authService.revokeRefreshToken(user.id, user.refreshToken);
+    const refreshToken = req.cookies?.refreshToken;
+    await this.authService.revokeRefreshToken(user.id, refreshToken);
     this.authService.logout(res);
     return { message: 'Logged out successfully' };
   }

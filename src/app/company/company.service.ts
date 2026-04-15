@@ -48,17 +48,29 @@ export class CompanyService {
     userId: string,
     page: number,
     limit: number,
+    own: boolean = false,
   ): Promise<PaginationResult<Company>> {
-    this.logger.log(`Fetching users from database: page ${page}, limit ${limit}`);
+    this.logger.log(
+      `Fetching companies for user ${userId}: page ${page}, limit ${limit}, own=${own}`,
+    );
 
     try {
+      let whereCondition: any;
+
+      if (own) {
+        whereCondition = { owner: { id: userId } };
+      } else {
+        whereCondition = [{ visible: 'visible' }, { visible: 'hidden', owner: { id: userId } }];
+      }
+
       return await this.paginationService.paginate(this.companyRepository, page, limit, {
-        where: [{ visible: 'visible' }, { visible: 'hidden', owner: { id: userId } }],
+        where: whereCondition,
         relations: ['owner'],
+        order: { createdAt: 'DESC' },
       });
-    } catch (error) {
-      this.logger.error(`Error fetching users: ${error.message}`);
-      throw new BadRequestException('Cannot fetch users');
+    } catch (error: any) {
+      this.logger.error(`Error fetching companies: ${error.message}`);
+      throw new BadRequestException('Cannot fetch companies');
     }
   }
 
@@ -130,7 +142,7 @@ export class CompanyService {
         data: updateCompany,
         message: 'Successfully update company',
       };
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Error updating company with name ${name}: ${error.message}`);
       throw new BadRequestException('Cannot update Company');
     }
@@ -156,7 +168,7 @@ export class CompanyService {
         data: updateCompany,
         message: 'Successfully update visibility company',
       };
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Error updating company with name ${name}: ${error.message}`);
       throw new BadRequestException('Cannot update Company');
     }
@@ -181,7 +193,7 @@ export class CompanyService {
 
       this.logger.log(`Company with id ${dbCompany.id} soft deleted`);
       return { data: dbCompany, message: 'Successfully deleted company' };
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Error deleting company: ${error.message}`);
       throw new BadRequestException('Cannot delete company');
     }
